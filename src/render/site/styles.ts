@@ -390,7 +390,8 @@ body[data-mode="simple"] .si-form{box-shadow:none}
 .card-top .show-tog{margin-left:auto}
 .card-top .show-tog+.feat-tog{margin-left:6px}
 .card.vis-dirty{outline:2px dashed color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:3px}
-.vis-bar{position:sticky;top:76px;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:10px 12px 10px 16px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:14px;background:var(--card);box-shadow:0 14px 34px -20px rgba(0,0,0,.5)}
+.card.vis-dirty:has(.show-tog[aria-pressed="false"])>:not(.card-top){opacity:.45;filter:grayscale(.8)}
+.vis-bar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));z-index:60;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:10px 12px 10px 16px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));border-radius:14px;background:var(--card);box-shadow:0 14px 34px -20px rgba(0,0,0,.5)}
 .vis-bar[hidden]{display:none}
 .vis-bar .vb-t{margin-right:auto;font-weight:600;font-size:.9rem}
 /* names never break mid-word when a card top gets crowded (admin toggles); the rest wraps */

@@ -118,6 +118,13 @@ async function runScan() {
 }
 
 describe("scan", () => {
+  it("the admin page's eye toggle (projects.<name>.showcase) wins over .project.yml", async () => {
+    const config = ConfigSchema.parse({ urlCheck: { enabled: false }, projects: { "public-app": { showcase: false }, "me/old-thing": { showcase: false } } });
+    const inv = await scan({ config, client: new GitHubClient({ token: "t", fetch: fakeFetch() }), now: NOW });
+    expect(inv.repos.filter((r) => r.showcase).map((r) => r.name)).toEqual([]);
+    expect(buildShowcase(inv, config).projects.map((p) => p.name)).toEqual([]);
+  });
+
   it("lists owned repos, skips forks, reads metadata and deployments", async () => {
     const { inv } = await runScan();
     expect(inv.repos.map((r) => r.name).sort()).toEqual(["old-thing", "public-app", "secret"]);

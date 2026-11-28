@@ -345,10 +345,13 @@ export const ConfigSchema = z.object({
   }).prefault({}),
   /**
    * Per-project decisions made in the admin page (or by hand), keyed by repo name or owner/name:
-   * a status that wins over .project.yml, health checks to ignore, and checks snoozed until a date.
+   * a status that wins over .project.yml, whether it goes on the public site, health checks to ignore, and checks
+   * snoozed until a date.
    */
   projects: z.record(z.string(), z.object({
     status: z.enum(STATUSES).optional(),
+    /** false keeps it off the public site (the admin page's eye toggle); wins over .project.yml. */
+    showcase: z.boolean().optional(),
     ignore: z.array(z.string()).default([]),
     snooze: z.record(z.string(), z.string()).default({}),
   })).default({}),

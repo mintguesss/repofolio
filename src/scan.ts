@@ -260,7 +260,7 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
   const stale = !gh.archived && daysSincePush > config.staleDays && !["done", "archived", "paused", "idea"].includes(chosen ?? "");
   // The profile README repo (me/me) and backups aren't projects to show off.
   const isProfileRepo = gh.name.toLowerCase() === gh.owner.login.toLowerCase();
-  const showcase = meta.showcase ?? (!gh.fork && !isProfileRepo && !/[-_](backup|old|bak)$/i.test(gh.name) && (!gh.private || config.site.includePrivate));
+  const showcase = override?.showcase ?? meta.showcase ?? (!gh.fork && !isProfileRepo && !/[-_](backup|old|bak)$/i.test(gh.name) && (!gh.private || config.site.includePrivate));
 
   const base: Omit<RepoRecord, "health" | "healthScore"> = {
     owner: gh.owner.login,

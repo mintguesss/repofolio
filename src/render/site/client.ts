@@ -1281,7 +1281,7 @@ export function clientMain(): void {
       let pick = init.slice();
       const list = $(".fp-list", fp), saveB = $("#fp-save"), msg = $(".pp-msg", fp);
       const draw = () => {
-        list.innerHTML = pick.map((k, i) => { const p = byKey[k]; return `<li data-k="${esc(k)}"><span class="fp-i">${i + 1}</span>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<b>${esc(p.name)}</b><span class="fp-b"><button type="button" data-fp="left" title="${esc(S.fp.left)}"${i ? "" : " disabled"}>←</button><button type="button" data-fp="right" title="${esc(S.fp.right)}"${i < pick.length - 1 ? "" : " disabled"}>→</button><button type="button" data-fp="remove" title="${esc(S.fp.remove)}">×</button></span></li>`; }).join("");
+        list.innerHTML = pick.map((k, i) => { const p = byKey[k]; return `<li data-k="${esc(k)}" tabindex="0" title="${esc(S.fp.drag)}"><span class="fp-g" aria-hidden="true">⠿</span><span class="fp-i">${i + 1}</span>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<b>${esc(p.name)}</b><span class="fp-b"><button type="button" data-fp="remove" title="${esc(S.fp.remove)}">×</button></span></li>`; }).join("");
         $(".fp-empty", fp).hidden = pick.length > 0;
         $(".fp-n", fp).textContent = pick.length + " / 6";
         saveB.disabled = JSON.stringify(pick) === JSON.stringify(init);
@@ -1299,12 +1299,61 @@ export function clientMain(): void {
         draw();
       });
       list.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-fp]");
+        const b = e.target.closest("[data-fp=remove]");
         if (!b) return;
-        const i = pick.indexOf(b.closest("li").dataset.k), act = b.dataset.fp;
-        if (act === "remove") pick.splice(i, 1);
-        else { const j = act === "left" ? i - 1 : i + 1; [pick[i], pick[j]] = [pick[j], pick[i]]; }
+        pick.splice(pick.indexOf(b.closest("li").dataset.k), 1);
         draw();
+      });
+      // Reorder by dragging (mouse or touch). The item follows the pointer; the others slide out of its way.
+      const renumber = () => $$(".fp-i", list).forEach((x, i) => (x.textContent = String(i + 1)));
+      let drag = null;
+      list.addEventListener("pointerdown", (e) => {
+        const li = e.target.closest("li");
+        if (!li || e.target.closest("button") || e.button !== 0) return;
+        e.preventDefault();
+        const r = li.getBoundingClientRect();
+        drag = { li, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+        li.setPointerCapture(e.pointerId);
+      });
+      list.addEventListener("pointermove", (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const li = drag.li;
+        if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
+        if (!drag.moved) { drag.moved = true; li.classList.add("dragging"); list.classList.add("sorting"); }
+        const others = [...list.children].filter((x) => x !== li);
+        const over = others.find((o) => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+        if (over) {
+          const items = [...list.children];
+          const first = new Map(others.map((o) => [o, o.getBoundingClientRect()]));
+          list.insertBefore(li, items.indexOf(over) < items.indexOf(li) ? over : over.nextSibling);
+          renumber();
+          if (!still()) others.forEach((o) => { const a = first.get(o), b = o.getBoundingClientRect(); if (a.left !== b.left || a.top !== b.top) o.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: "none" }], { duration: 200, easing: EASE }); });
+        }
+        li.style.transform = "none";
+        const r = li.getBoundingClientRect();
+        li.style.transform = `translate(${e.clientX - drag.dx - r.left}px,${e.clientY - drag.dy - r.top}px)`;
+      });
+      const drop = (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { li, moved } = drag;
+        drag = null;
+        li.classList.remove("dragging"); list.classList.remove("sorting"); li.style.transform = "";
+        if (moved) { pick = [...list.children].map((x) => x.dataset.k); draw(); }
+      };
+      list.addEventListener("pointerup", drop);
+      list.addEventListener("pointercancel", drop);
+      // Keyboard: arrow keys move the focused item.
+      list.addEventListener("keydown", (e) => {
+        const li = e.target.closest && e.target.closest("li");
+        const dir = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (!li || !dir) return;
+        const i = pick.indexOf(li.dataset.k), j = i + dir;
+        if (j < 0 || j >= pick.length) return;
+        e.preventDefault();
+        [pick[i], pick[j]] = [pick[j], pick[i]];
+        draw();
+        const again = $(`li[data-k="${CSS.escape(pick[j])}"]`, list);
+        if (again) again.focus();
       });
       saveB.addEventListener("click", async () => {
         saveB.disabled = true; msg.textContent = ""; msg.classList.remove("bad");

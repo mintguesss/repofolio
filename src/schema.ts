@@ -114,7 +114,8 @@ export const MODES = ["simple", "tech"] as const;
 export const SCHEMES = ["auto", "light", "dark"] as const;
 /** "stack" and "activity" are accepted for older configs and render as "stats". */
 export const SECTIONS = ["hero", "featured", "projects", "stats", "status", "timeline", "stack", "activity"] as const;
-export const DEFAULT_SECTIONS = ["hero", "featured", "projects", "stats", "status", "timeline"] as const;
+/** status (the deployment table) is left out by default; the admin page has its own live status page. */
+export const DEFAULT_SECTIONS = ["hero", "featured", "projects", "stats", "timeline"] as const;
 
 export const ThemeSchema = z.object({
   /** simple = clean, quiet design (light/dark follows the system). tech = presets, canvas effects, glow, motion. */

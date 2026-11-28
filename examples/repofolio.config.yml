@@ -35,7 +35,7 @@ site:
   links: []             # - { label: LinkedIn, url: https:// }
   hero:
     roles: []           # typing animation, e.g. [Full-stack developer, ML tinkerer]
-  # sections: [hero, featured, projects, stats, status, timeline]
+  # sections: [hero, featured, projects, stats, timeline]
   customizer: true      # let visitors open the ⚙ panel
   theme:
     mode: simple        # simple (clean, light/dark follows the system) | tech (neon presets + effects)

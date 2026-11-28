@@ -57,7 +57,7 @@ Pages:
   - commits per week for the last year, plus the most active repos
   - language share and a tech cloud (click to filter)
   - a status donut, hosting providers and projects started per year
-  - a live status board for every public deployment
+  - a deployment status board, off by default (add `status` to `site.sections`)
 - **Timeline**: newest first, grouped by year. As you scroll, a light beam runs down the centre axis; cards slide in from alternating sides and their nodes light up as the beam passes
 
 Also included: a **⌘K command palette**, keyboard shortcuts (`/` search, `T` theme, `B` background, `,` customize, `?` help) and a **live customizer (⚙)**. The customizer groups its options: style, colours and layout come first, and all tech effects sit in one "Effects" group. "Copy as config" gives you YAML to paste into `repofolio.config.yml`. The site respects `prefers-reduced-motion`, is keyboard accessible and has no horizontal scroll down to 375px.
@@ -78,7 +78,7 @@ site:
     intro: ""              # overrides the GitHub bio
     terminal: true         # tech mode
     avatar: true
-  sections: [hero, featured, projects, stats, status, timeline]   # order + which to show
+  sections: [hero, featured, projects, stats, timeline]   # order + which to show; add status for a deployment table
   singlePage: false        # true = everything on one long page
   customizer: true         # show the ⚙ panel to visitors
   theme:
@@ -124,7 +124,7 @@ publish:
 The same site, for your eyes only: every repo including private ones and a health score on each card. There's no link to it; it lives at a file name you pick (`admin.page`). It adds:
 
 - **🔒 Admin**: an overview (status mix, health, recent commits, idle projects, promotion and competitor summaries) and what to fix, worst first. Click an issue to act on it: fix it on GitHub (licence picker, topics, README…), ignore it, or for idle projects keep going (remind in 30 days), mark done, pause or archive. **⟳ Update now** rebuilds without waiting for the schedule; a small status at the bottom right follows the run and reloads the page when the new build is live (past the Pages cache).
-- **Projects grouped like the public page**: featured stays open, each category starts folded, and everything not on the public site (private or hidden repos) sits in a folded group at the end. The competitors page uses the same groups. Press ★ on a card to feature it; order the featured list (up to 6) above the grid and save. Press the eye on a card to keep it off the public site (or put it back); changes collect in a bar and save in one go (`projects.<name>.showcase`); a card moves to its new group on the next build. Screenshots of private repos are fetched with your token and embedded in the encrypted page; without one you get a generated cover.
+- **Projects grouped like the public page**: featured stays open, each category starts folded, and everything not on the public site (private or hidden repos) sits in a folded group at the end. The competitors page uses the same groups. Press ★ on a card to feature it; order the featured list (up to 6) above the grid and save. Press the eye on a card to keep it off the public site (or put it back); changes collect in a bar at the bottom of the screen and save in one go (`projects.<name>.showcase`). A hidden project is gone from every part of the public site (projects, timeline, stats, `projects.json`) and gets no promotion posts; its card moves to the not-public group on the next build. Screenshots of private repos are fetched with your token and embedded in the encrypted page; without one you get a generated cover.
 - **🚀 Live**: every site and service across your projects, private ones too: up, slow or down (down first, with the status code). Click a row to open it, see the project, jump to the repo on GitHub (to change its Website), the host's deploy settings or the Actions log, or stop the down warning. Projects without a live URL are listed too, each with a link to its repo.
 - **🌐 My site** (set `personalSite`): add new things to your personal website in its own data format: projects, side projects (with a detail page), awards, certificates, experience, with photo upload (resized to 1600 px). Public repos that aren't on the site yet get a draft: with `ANTHROPIC_API_KEY`, Claude writes it after an existing entry of your site (a few per run, cached until the repo changes); otherwise rules build it from the README. Pick side project or project, edit, and press "Add to my site" to commit the entry and image to that repo with your token. Sections that would show up empty on the site are flagged before saving.
 - **Project details in tabs**: overview, about (from the README), numbers, competitors and posts.

@@ -69,6 +69,8 @@ projects:
     ignore: [no-license]
   personal_web:
     ignore: [no-license]
+  Checkproject:
+    showcase: false
 # Organisation / team repos you have commits in (research, course and team projects).
 contributions:
   enabled: true

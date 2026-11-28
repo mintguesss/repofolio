@@ -1101,8 +1101,15 @@ export function clientMain(): void {
   }
   const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   /** Follow every run started since `since` (chained ones too, e.g. a Pages build after a deploy) until all finish. */
+  let watchId = 0;
   async function watchRuns(repo, since, o) {
-    const S2 = S.run, t0 = Date.now(), name = esc(o.label);
+    // GitHub is polled every few seconds; the clock in the pill ticks every second on its own (latest watch only).
+    const t0 = Date.now(), id = ++watchId;
+    const tick = setInterval(() => { const em = id === watchId && pillEl && pillEl.classList.contains("busy") && $("em", pillEl); if (em) em.textContent = mmss(Date.now() - t0); }, 1000);
+    try { return await followRuns(repo, since, o, t0); } finally { clearInterval(tick); }
+  }
+  async function followRuns(repo, since, o, t0) {
+    const S2 = S.run, name = esc(o.label);
     const base = o.reload ? await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" }).then((r) => r.text()).catch(() => "") : "";
     let seen = false, quiet = 0, last = null;
     pill(`<b>${name}</b> <span>${esc(S2.queued)}</span> <em>0:00</em>`, "busy");

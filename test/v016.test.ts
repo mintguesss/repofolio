@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readmeIntro } from "../src/detect.js";
-import { draftFor, exampleDetail, isZh, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
+import { draftFor, exampleDetail, isZh, kindOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
 import { categoryOf, pickFeatured, selectShowcase } from "../src/render/public.js";
@@ -190,4 +190,18 @@ describe("profile README", () => {
     expect(profileTitle(p, "en", "zh-TW")).toBe("## Recently active");
     expect(profileTitle({ sort: "recent" }, "en", "zh-TW")).toBeUndefined();
   });
+});
+
+describe("personal site: which section a repo goes in", () => {
+  it("suggests projects for research, competition, course and team work, builds for the rest", () => {
+    expect(kindOf(rec("waf-detect", { description: "國科會大專生研究計畫：AI 輔助 WAF" }))).toEqual({ kind: "project", why: "research", ptype: "research" });
+    expect(kindOf(rec("esun-aicup-2026", { description: "" }))).toMatchObject({ kind: "project", why: "contest" });
+    expect(kindOf(rec("leave-system", { description: "系統分析與設計課程專題" }))).toMatchObject({ kind: "project", why: "course" });
+    expect(kindOf(rec("task-crusher", { owner: "team-org", role: "contributor" }))).toMatchObject({ kind: "project", why: "team" });
+    expect(kindOf(rec("ClaudeQuota", { description: "Claude 用量上限托盤小工具" }))).toEqual({ kind: "build", why: "solo" });
+  });
+});
+
+it("a paper-trading topic isn't research", () => {
+  expect(kindOf(rec("NightMarket", { description: "Taiwan & US stock terminal", topics: ["paper-trading", "backtesting"] }))).toMatchObject({ kind: "build" });
 });

@@ -18,6 +18,8 @@ export interface SiteSuggestion {
   summary: string;
   /** Who wrote the draft: Claude (following an existing entry) or the rules. */
   by: "llm" | "rules";
+  /** The site section suggested from the repo's type (the form itself is always a full `builds` draft). */
+  as?: { kind: "project" | "build"; why: KindWhy; ptype?: "project" | "research" };
   form: Record<string, string>;
 }
 
@@ -78,6 +80,25 @@ function groupOf(r: RepoRecord, groups: string[]): string {
   if (DEV.test(hay)) return pick(/開發者|dev/i, "開發者工具");
   if (WEB.test(hay)) return pick(/full|全端/i, "Full-stack");
   return groups[0] ?? "Side project";
+}
+
+const RESEARCH = /研究|論文|國科會|research|thesis|arxiv/i;
+const CONTEST = /競賽|比賽|黑客松|挑戰賽|hackathon|competition|contest|aicup|kaggle/i;
+const COURSE = /專題|課程|期末|期中|作業|course|homework|assignment|final[-_ ]?project|capstone|midterm|class project/i;
+
+export type KindWhy = "research" | "contest" | "course" | "team" | "solo";
+/**
+ * Where a repo belongs on the personal site, and why. The site's `projects` are research, competition, course
+ * and team work; `builds` are things built alone. Only the repo's own words count (name, description, topics,
+ * the start of its intro), not the whole README, which mentions too much.
+ */
+export function kindOf(r: RepoRecord): { kind: "project" | "build"; why: KindWhy; ptype?: "project" | "research" } {
+  const hay = [r.name, r.meta.name, r.description, r.summary, r.brief?.about, ...r.topics, ...(r.readme?.intro?.paragraphs ?? []).slice(0, 2)].filter(Boolean).join(" \n ");
+  if (RESEARCH.test(hay)) return { kind: "project", why: "research", ptype: "research" };
+  if (CONTEST.test(hay)) return { kind: "project", why: "contest", ptype: "project" };
+  if (COURSE.test(hay)) return { kind: "project", why: "course", ptype: "project" };
+  if (r.role === "contributor") return { kind: "project", why: "team", ptype: "project" };
+  return { kind: "build", why: "solo" };
 }
 
 function platformOf(r: RepoRecord): string {
@@ -390,6 +411,8 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
   // Forget drafts for repos that are on the site now (or gone).
   const live = new Set(fresh.map((r) => r.fullName));
   for (const k of Object.keys(cache)) if (!live.has(k)) delete cache[k];
+  // The suggested section is worked out fresh each run (cached drafts predate it, and the rules may change).
+  for (const d of out) { const r = fresh.find((x) => x.fullName === d.repo); if (r) d.as = kindOf(r); }
   return {
     ...base,
     ok: true,

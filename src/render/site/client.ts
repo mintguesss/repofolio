@@ -1731,15 +1731,22 @@ ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.le
     const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
     const b64 = (blob) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
     const extOf = (type) => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg" })[type] || "jpg";
-    /** Phone photos are huge: scale to 1600 px on the long side. Screenshots stay PNG. */
+    /**
+     * Photos and screenshots go into the site as WebP, at most 1600 px on the long side: a fraction of the PNG or
+     * JPEG, so the site loads fast. GIFs (animation) and SVGs stay as they are.
+     */
     async function shrink(blob) {
-      if (!/^image\/(jpeg|png|webp)$/.test(blob.type)) return { blob, ext: extOf(blob.type) };
-      const bmp = await createImageBitmap(blob);
+      if (/^image\/(gif|svg\+xml)$/.test(blob.type)) return { blob, ext: extOf(blob.type) };
+      let bmp;
+      try { bmp = await createImageBitmap(blob); } catch (e) { return { blob, ext: extOf(blob.type) }; }
       const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-      if (k === 1 && blob.size < 900000) return { blob, ext: extOf(blob.type) };
       const cv = document.createElement("canvas");
       cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
       cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+      const webp = await new Promise((r) => cv.toBlob(r, "image/webp", 0.82));
+      if (webp && webp.type === "image/webp") return { blob: webp, ext: "webp" };
+      // A browser that can't write WebP (older Safari) hands back PNG: keep the old JPEG / PNG rules there.
+      if (k === 1 && blob.size < 900000 && /^image\/(jpeg|png)$/.test(blob.type)) return { blob, ext: extOf(blob.type) };
       const png = blob.type === "image/png" && blob.size < 1500000;
       const out = await new Promise((r) => cv.toBlob(r, png ? "image/png" : "image/jpeg", 0.86));
       return { blob: out, ext: png ? "png" : "jpg" };

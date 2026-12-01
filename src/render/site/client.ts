@@ -586,6 +586,60 @@ export function clientMain(): void {
   };
   const still = () => motion() !== "full" || !document.body.animate || matchMedia("(prefers-reduced-motion: reduce)").matches;
   const EASE = "cubic-bezier(.2,.8,.2,1)";
+  /**
+   * Reorder a list's <li data-k> items by dragging (mouse or touch: the item follows the pointer, the others slide
+   * out of its way) or with the arrow keys on a focused item. done(keys, focusKey) gets the new order.
+   */
+  function sortable(list, done) {
+    const renumber = () => $$(".fp-i", list).forEach((x, i) => (x.textContent = String(i + 1)));
+    let drag = null;
+    list.addEventListener("pointerdown", (e) => {
+      const li = e.target.closest("li");
+      if (!li || !list.contains(li) || e.target.closest("button,a,input") || e.button !== 0) return;
+      e.preventDefault();
+      const r = li.getBoundingClientRect();
+      drag = { li, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
+      li.setPointerCapture(e.pointerId);
+    });
+    list.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const li = drag.li;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
+      if (!drag.moved) { drag.moved = true; li.classList.add("dragging"); list.classList.add("sorting"); }
+      const others = [...list.children].filter((x) => x !== li);
+      const over = others.find((o) => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+      if (over) {
+        const items = [...list.children];
+        const first = new Map(others.map((o) => [o, o.getBoundingClientRect()]));
+        list.insertBefore(li, items.indexOf(over) < items.indexOf(li) ? over : over.nextSibling);
+        renumber();
+        if (!still()) others.forEach((o) => { const a = first.get(o), b = o.getBoundingClientRect(); if (a.left !== b.left || a.top !== b.top) o.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: "none" }], { duration: 200, easing: EASE }); });
+      }
+      li.style.transform = "none";
+      const r = li.getBoundingClientRect();
+      li.style.transform = `translate(${e.clientX - drag.dx - r.left}px,${e.clientY - drag.dy - r.top}px)`;
+    });
+    const drop = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { li, moved } = drag;
+      drag = null;
+      li.classList.remove("dragging"); list.classList.remove("sorting"); li.style.transform = "";
+      if (moved) done([...list.children].map((x) => x.dataset.k));
+    };
+    list.addEventListener("pointerup", drop);
+    list.addEventListener("pointercancel", drop);
+    list.addEventListener("keydown", (e) => {
+      const li = e.target.closest && e.target.closest("li");
+      const dir = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!li || !dir || !list.contains(li)) return;
+      const keys = [...list.children].map((x) => x.dataset.k);
+      const i = keys.indexOf(li.dataset.k), j = i + dir;
+      if (j < 0 || j >= keys.length) return;
+      e.preventDefault();
+      [keys[i], keys[j]] = [keys[j], keys[i]];
+      done(keys, keys[j]);
+    });
+  }
   // Group bars open and close their group. The clicked bar stays where it is on screen; closing rolls the cards
   // back up into the bar, opening drops them down from it row by row, and everything below slides (FLIP).
   const foldable = (box, open, relayout) => {
@@ -1304,55 +1358,11 @@ export function clientMain(): void {
         pick.splice(pick.indexOf(b.closest("li").dataset.k), 1);
         draw();
       });
-      // Reorder by dragging (mouse or touch). The item follows the pointer; the others slide out of its way.
-      const renumber = () => $$(".fp-i", list).forEach((x, i) => (x.textContent = String(i + 1)));
-      let drag = null;
-      list.addEventListener("pointerdown", (e) => {
-        const li = e.target.closest("li");
-        if (!li || e.target.closest("button") || e.button !== 0) return;
-        e.preventDefault();
-        const r = li.getBoundingClientRect();
-        drag = { li, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
-        li.setPointerCapture(e.pointerId);
-      });
-      list.addEventListener("pointermove", (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const li = drag.li;
-        if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
-        if (!drag.moved) { drag.moved = true; li.classList.add("dragging"); list.classList.add("sorting"); }
-        const others = [...list.children].filter((x) => x !== li);
-        const over = others.find((o) => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
-        if (over) {
-          const items = [...list.children];
-          const first = new Map(others.map((o) => [o, o.getBoundingClientRect()]));
-          list.insertBefore(li, items.indexOf(over) < items.indexOf(li) ? over : over.nextSibling);
-          renumber();
-          if (!still()) others.forEach((o) => { const a = first.get(o), b = o.getBoundingClientRect(); if (a.left !== b.left || a.top !== b.top) o.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: "none" }], { duration: 200, easing: EASE }); });
-        }
-        li.style.transform = "none";
-        const r = li.getBoundingClientRect();
-        li.style.transform = `translate(${e.clientX - drag.dx - r.left}px,${e.clientY - drag.dy - r.top}px)`;
-      });
-      const drop = (e) => {
-        if (!drag || e.pointerId !== drag.id) return;
-        const { li, moved } = drag;
-        drag = null;
-        li.classList.remove("dragging"); list.classList.remove("sorting"); li.style.transform = "";
-        if (moved) { pick = [...list.children].map((x) => x.dataset.k); draw(); }
-      };
-      list.addEventListener("pointerup", drop);
-      list.addEventListener("pointercancel", drop);
-      // Keyboard: arrow keys move the focused item.
-      list.addEventListener("keydown", (e) => {
-        const li = e.target.closest && e.target.closest("li");
-        const dir = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-        if (!li || !dir) return;
-        const i = pick.indexOf(li.dataset.k), j = i + dir;
-        if (j < 0 || j >= pick.length) return;
-        e.preventDefault();
-        [pick[i], pick[j]] = [pick[j], pick[i]];
+      // Reorder by dragging or with the arrow keys.
+      sortable(list, (keys, focus) => {
+        pick = keys;
         draw();
-        const again = $(`li[data-k="${CSS.escape(pick[j])}"]`, list);
+        const again = focus && $(`li[data-k="${CSS.escape(focus)}"]`, list);
         if (again) again.focus();
       });
       saveB.addEventListener("click", async () => {
@@ -1554,6 +1564,59 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
       const href = (x) => (!SITE.url ? "" : x.section === "builds" && x.id ? siteUrl + "builds/" + encodeURIComponent(x.id) : siteUrl + "projects");
       return `<h3 class="si-h">${esc(ST.onSite)} <em>${list.length}</em></h3><p class="si-sub">${esc(ST.onSiteSub)}</p><div class="si-on">${list.map((x) => { const h = href(x); const inner = `<b>${esc(x.title)}</b><small>${esc(x.repo.split("/").pop())} · ${esc(ST.kinds[x.section === "builds" ? "build" : "project"] || x.section)}</small>`; return h ? `<a class="si-on-i" href="${esc(h)}" target="_blank" rel="noopener" title="${esc(x.repo)}">${inner}<i aria-hidden="true">↗</i></a>` : `<span class="si-on-i" title="${esc(x.repo)}">${inner}</span>`; }).join("")}</div>`;
     };
+    // The site's own order of projects and side projects: drag to change it, save writes the data file.
+    const orderHtml = () => {
+      const all = SITE.entries || [];
+      if (!all.length) return "";
+      const abs = (u) => { try { return new URL(u, SITE.url || location.href).href; } catch (e) { return ""; } };
+      const col = (sec) => {
+        const list = all.filter((e) => e.section === sec);
+        if (!list.length) return "";
+        const kind = sec === "builds" ? "build" : "project";
+        return `<div class="si-ord" data-sec="${sec}"><div class="si-ord-h"><b>${esc(ST.kinds[kind])}</b><em>${list.length}</em><span class="pp-msg"></span><button type="button" class="btn primary" data-ord-save="${sec}" disabled>${esc(ST.orderSave)}</button></div>
+<ol class="fp-list si-ord-list">${list.map((e, i) => `<li data-k="${esc(e.id)}" tabindex="0" title="${esc(S.fp.drag)}"><span class="fp-g" aria-hidden="true">⠿</span><span class="fp-i">${i + 1}</span>${e.image ? `<img src="${esc(abs(e.image))}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<b>${esc(e.title)}</b></li>`).join("")}</ol></div>`;
+      };
+      return `<h3 class="si-h">${esc(ST.order)}</h3><p class="si-sub">${esc(ST.orderSub)}</p><div class="si-order">${col("projects")}${col("builds")}</div>`;
+    };
+    function bindOrder() {
+      $$(".si-ord", app).forEach((box) => {
+        const sec = box.dataset.sec, list = $(".si-ord-list", box), btn = $("[data-ord-save]", box), msg = $(".pp-msg", box);
+        const init = [...list.children].map((x) => x.dataset.k);
+        let order = init.slice();
+        sortable(list, (keys, focus) => {
+          order = keys;
+          const byK = new Map([...list.children].map((x) => [x.dataset.k, x]));
+          keys.forEach((k, i) => { const li = byK.get(k); list.appendChild(li); $(".fp-i", li).textContent = String(i + 1); });
+          btn.disabled = order.join("\n") === init.join("\n");
+          msg.textContent = "";
+          if (focus && byK.get(focus)) byK.get(focus).focus();
+        });
+        btn.addEventListener("click", async () => {
+          btn.disabled = true; msg.classList.remove("bad"); msg.textContent = ST.saving;
+          try {
+            const head = await gh("GET", `/repos/${SITE.repo}/git/ref/heads/${enc(SITE.branch)}`);
+            const parent = head.object.sha;
+            const commit = await gh("GET", `/repos/${SITE.repo}/git/commits/${parent}`);
+            const data = await gh("GET", `/repos/${SITE.repo}/contents/${enc(SITE.data)}?ref=${parent}`, null, true);
+            if (data == null) throw new Error(ST.readFail);
+            const next = PK.reorder(data, sec, order);
+            if (next === data) { msg.textContent = "✓ " + ST.orderSame; return; }
+            const b = await gh("POST", `/repos/${SITE.repo}/git/blobs`, { content: next, encoding: "utf-8" });
+            const t = await gh("POST", `/repos/${SITE.repo}/git/trees`, { base_tree: commit.tree.sha, tree: [{ path: SITE.data, mode: "100644", type: "blob", sha: b.sha }] });
+            const c = await gh("POST", `/repos/${SITE.repo}/git/commits`, { message: `Reorder ${sec} (from the repofolio admin page)`, tree: t.sha, parents: [parent] });
+            await gh("PATCH", `/repos/${SITE.repo}/git/refs/heads/${enc(SITE.branch)}`, { sha: c.sha });
+            init.splice(0, init.length, ...order);
+            SITE.entries = SITE.entries.filter((e) => e.section !== sec).concat(order.map((k) => SITE.entries.find((e) => e.section === sec && e.id === k)).filter(Boolean));
+            msg.textContent = "✓ " + ST.orderSaved;
+            watchRuns(SITE.repo, Date.now(), { label: S.run.site, doneText: S.run.live, link: SITE.url ? SITE.url.replace(/\/?$/, "/") + "?v=" + Date.now() : "" });
+          } catch (err) {
+            btn.disabled = false;
+            msg.classList.add("bad");
+            msg.textContent = String(err.message || err);
+          }
+        });
+      });
+    }
     // The section the build suggests from the repo's type goes first; the other one is a click away.
     const kindsFor = (x) => (x.as && x.as.kind === "project" ? ["project", "build"] : ["build", "project"]);
     const asHtml = (x) => (x.as ? `<p class="si-as">${esc(fill(ST.suggestAs, { k: ST.kinds[x.as.kind], why: ST.why[x.as.why] || "" }))}</p>` : "");
@@ -1567,8 +1630,10 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
 <div id="si-editor"></div>
 <h3 class="si-h">${esc(ST.suggest)} <em>${sugs.length}</em></h3><p class="si-sub">${esc(ST.suggestSub)}</p>
 ${sugs.length ? `<div class="si-list">${sugs.map((x) => `<article class="si-card" data-repo="${esc(x.repo)}">${x.form.image ? `<img src="${esc(x.form.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<div><div class="si-card-h"><b>${esc(x.form.title)}</b>${x.team ? `<span class="pill team">👥 ${esc(x.team)}</span>` : ""}<span class="si-repo">${esc(x.repo)}</span></div>${x.summary ? `<p>${esc(x.summary)}</p>` : `<p class="si-nozh">${esc(ST.noZh)}</p>`}${asHtml(x)}<div class="si-card-a">${kindsFor(x).map((k, i) => `<button type="button" class="btn ${i ? "ghost" : "primary"}" data-si-edit="${esc(x.repo)}" data-si-as="${k}">${esc(fill(ST.addAs, { k: ST.kinds[k] }))}</button>`).join("")}<button type="button" class="btn ghost" data-si-claude="${esc(x.repo)}"${x.waiting ? " disabled" : ""}>${esc(x.waiting ? ST.claudeWait : x.by === "llm" ? ST.claudeAgain : ST.claude)}</button><button type="button" class="btn ghost" data-si-dismiss="${esc(x.repo)}">${esc(ST.dismiss)}</button></div>${x.by ? `<small class="si-by">${esc(x.by === "llm" ? ST.byLlm : ST.byRules)}</small>` : ""}</div></article>`).join("")}</div>` : `<p class="empty">${esc(ST.none)}</p>`}
+${orderHtml()}
 ${onSiteHtml()}
 ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.length})</summary><p>${dis.map((x) => `<button type="button" class="pp-chip" data-si-restore="${esc(x.repo)}">${esc(x.form.title)} ↺</button>`).join(" ")}</p></details>` : ""}`;
+      bindOrder();
     }
     render();
 

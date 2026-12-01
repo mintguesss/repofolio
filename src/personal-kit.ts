@@ -60,6 +60,51 @@ export function personalKit() {
     return src.slice(0, pos) + text + src.slice(pos);
   }
 
+  /**
+   * The entries of `section: [ … ]` in the order of `ids` (by each entry's `id`); entries not listed keep their
+   * place after the listed ones. Each `{ … }` is moved whole, with any comment right above it.
+   */
+  function reorder(src: string, section: string, ids: string[]): string {
+    const nl = src.includes("\r\n") ? "\r\n" : "\n";
+    const text = src.replace(/\r\n/g, "\n");
+    const head = new RegExp("\\n([ \\t]*)" + section + ":\\s*\\[[ \\t]*\\n").exec(text);
+    if (!head) throw new Error(`can't find "${section}: [" in the data file`);
+    const from = head.index + head[0].length;
+    // Walk the array body: top-level { … } blocks, skipping strings and comments.
+    const items: { lead: string; body: string; id?: string }[] = [];
+    let i = from, depth = 0, start = -1, lead = "", gap = from;
+    for (; i < text.length; i++) {
+      const c = text[i]!;
+      if (c === '"' || c === "'" || c === "`") {
+        for (i++; i < text.length && text[i] !== c; i++) if (text[i] === "\\") i++;
+        continue;
+      }
+      if (c === "/" && text[i + 1] === "/") { i = text.indexOf("\n", i); if (i < 0) i = text.length; continue; }
+      if (c === "/" && text[i + 1] === "*") { const e = text.indexOf("*/", i + 2); i = e < 0 ? text.length : e + 1; continue; }
+      if (c === "{" || c === "[" || c === "(") {
+        if (depth === 0 && c === "{") { start = i; lead = text.slice(gap, i).replace(/^[\s,]+/, "").trim(); }
+        depth++;
+      } else if (c === "}" || c === "]" || c === ")") {
+        if (depth === 0) break; // the array's own ]
+        depth--;
+        if (depth === 0 && c === "}") {
+          const body = text.slice(start, i + 1);
+          items.push({ lead, body, id: /^\{\s*id:\s*["'`]([^"'`]+)/.exec(body)?.[1] ?? /\bid:\s*["'`]([^"'`]+)/.exec(body)?.[1] });
+          gap = i + 1;
+        }
+      }
+    }
+    if (i >= text.length) throw new Error(`can't find the end of "${section}"`);
+    const close = text.lastIndexOf("\n", i) + 1; // start of the line with ]
+    const ind = head[1] + "  ";
+    const rank = (x: { id?: string }) => { const k = x.id ? ids.indexOf(x.id) : -1; return k < 0 ? ids.length : k; };
+    const sorted = items.map((x, n) => ({ x, n })).sort((a, b) => rank(a.x) - rank(b.x) || a.n - b.n).map((o) => o.x);
+    const out = sorted.map((x) => (x.lead ? ind + x.lead + "\n" : "") + ind + x.body.trimStart() + ",\n").join("");
+    const trail = text.slice(gap, close).replace(/^[\s,]+/, "").trim(); // a comment after the last entry
+    const res = text.slice(0, from) + out + (trail ? ind + trail + "\n" : "") + text.slice(close);
+    return nl === "\n" ? res : res.replace(/\n/g, nl);
+  }
+
   /** Add a detail page (`'id': { … },`) right after `export const xxx = {`. */
   function insertDetail(src: string, id: string, detail: unknown): string {
     const head = /export const \w+(\s*:[^=]+)?\s*=\s*\{[ \t]*\r?\n/.exec(src);
@@ -194,7 +239,7 @@ export function personalKit() {
     return o;
   }
 
-  return { lit, insertEntry, insertDetail, known, norm, groups, count, slugify, fileSafe, imagePath, build, apply, missing, convert, PLACE };
+  return { lit, insertEntry, insertDetail, reorder, known, norm, groups, count, slugify, fileSafe, imagePath, build, apply, missing, convert, PLACE };
 }
 
 export type PersonalKit = ReturnType<typeof personalKit>;

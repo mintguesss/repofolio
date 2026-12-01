@@ -29,9 +29,9 @@ export interface SiteSuggestion {
 export interface SiteEntry { repo: string; title: string; section: "builds" | "projects"; id?: string }
 
 /** Entries in the site's builds and projects arrays: id, title and GitHub repo name, whichever are there. */
-export function siteEntries(data: string): { section: "builds" | "projects"; id?: string; title?: string; gh?: string }[] {
+export function siteEntries(data: string): { section: "builds" | "projects"; id?: string; title?: string; gh?: string; image?: string }[] {
   const src = data.replace(/\r\n/g, "\n");
-  const out: { section: "builds" | "projects"; id?: string; title?: string; gh?: string }[] = [];
+  const out: { section: "builds" | "projects"; id?: string; title?: string; gh?: string; image?: string }[] = [];
   for (const section of ["builds", "projects"] as const) {
     const m = new RegExp(`\\n([ \\t]*)${section}:\\s*\\[`).exec(src);
     if (!m) continue;
@@ -42,7 +42,8 @@ export function siteEntries(data: string): { section: "builds" | "projects"; id?
       const id = /\bid:\s*["'`]([^"'`]+)/.exec(chunk)?.[1];
       const title = /\btitle:\s*["'`]([^"'`]+)/.exec(chunk)?.[1];
       const gh = /github\.com\/[\w.-]+\/([\w.-]+)/.exec(chunk)?.[1];
-      if (id || title) out.push({ section, id, title, gh });
+      const image = /\bimage:\s*["'`]([^"'`]+)/.exec(chunk)?.[1];
+      if (id || title) out.push({ section, id, title, gh, image });
     }
   }
   return out;
@@ -63,6 +64,8 @@ export interface SiteExtras {
   dismissed: SiteSuggestion[];
   /** Repos the site already has an entry for (that's why they aren't suggested). */
   onSite?: SiteEntry[];
+  /** Every builds / projects entry in the site's own order, for reordering on the admin page. */
+  entries?: { section: "builds" | "projects"; id: string; title: string; image?: string }[];
   counts: Record<string, number>;
   groups: string[];
 }
@@ -439,6 +442,7 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
     suggestions: out.filter((x) => !dismissed.has(x.repo)),
     dismissed: out.filter((x) => dismissed.has(x.repo)),
     onSite,
+    entries: entries.filter((e) => e.id).map((e) => ({ section: e.section, id: e.id!, title: e.title ?? e.id!, image: e.image })),
     counts: Object.fromEntries(["projects", "builds", "awards", "certifications", "experience"].map((sec) => [sec, K.count(data, sec)])),
     groups,
   };

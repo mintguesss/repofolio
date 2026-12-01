@@ -266,3 +266,17 @@ describe("personal site: screenshots", () => {
     expect(K.build("build", { title: "App", id: "app" }).detail!.screenshots).toBeUndefined();
   });
 });
+
+describe("personal site: reordering entries", () => {
+  const SRC = `export const siteData = {\n  builds: [\n    {\n      id: "a",\n      title: "A { brace in a string }",\n      tags: ["x", "y"],\n    },\n    // the second one\n    {\n      id: "b",\n      title: 'B',\n    },\n    {\n      id: "c",\n      title: \`C\`,\n    }\n  ],\n  projects: [\n    { id: "p", title: "P" },\n  ],\n}\n`;
+  it("moves whole entries (with the comment above them) and leaves the rest alone", () => {
+    const K = personalKit();
+    const out = K.reorder(SRC, "builds", ["c", "a"]);
+    expect(siteEntries(out).filter((e) => e.section === "builds").map((e) => e.id)).toEqual(["c", "a", "b"]);
+    expect(out).toContain("    // the second one\n    {\n      id: \"b\",");
+    expect(out).toContain('title: "A { brace in a string }"');
+    expect(out.slice(out.indexOf("  projects:"))).toBe(SRC.slice(SRC.indexOf("  projects:")));
+    expect(K.reorder(K.reorder(SRC, "builds", ["c", "a", "b"]), "builds", ["a", "b", "c"])).toBe(SRC.replace("    }\n  ],", "    },\n  ],"));
+    expect(siteEntries(out)[0]).toMatchObject({ id: "c" });
+  });
+});

@@ -140,7 +140,7 @@ export function timelineSection(d: ShowcaseData, s: SiteStrings, head: string, l
   if (!list.length) return "";
   const techOf = (p: PublicProject) => [...new Set([...p.stack, ...p.languages.slice(0, 2).map((l) => l.name)])].slice(0, 3);
   const year = (iso: string) => new Date(iso).getFullYear();
-  // Newest first, grouped by year; the page scroll drives a light beam down the centre axis.
+  // Newest first, grouped by year, dated by month only; the page scroll drives a light beam down the centre axis.
   let k = 0;
   const groups = [...new Set(list.map((p) => year(p.created)))].map((y) => {
     const ps = list.filter((p) => year(p.created) === y);
@@ -148,10 +148,10 @@ export function timelineSection(d: ShowcaseData, s: SiteStrings, head: string, l
       .map((p) => {
         const side = k++ % 2 ? "R" : "L";
         return `<li class="tl-item ${side}" style="--c:${STATUS_COLORS[p.status] ?? "#888"}">
-<time class="tl-date" datetime="${esc(p.created.slice(0, 10))}"><b>${esc(fmt(p.created, lang, { month: "short" }))}</b><span>${esc(fmt(p.created, lang, { day: "numeric" }).replace(/\D+$/, ""))}</span></time>
+<time class="tl-date" datetime="${esc(p.created.slice(0, 7))}"><b>${esc(fmt(p.created, lang, { month: "short" }))}</b></time>
 <span class="tl-node" aria-hidden="true"><i></i></span>
 <a class="tl-card" href="#/p/${esc(p.id)}" data-open="${esc(p.id)}">${cover(p, "tl-img")}
-<div class="tl-body"><time>${esc(fmt(p.created, lang, { year: "numeric", month: "short", day: "numeric" }))}</time><h3><span class="dot st-${p.status}"></span>${esc(p.name)}</h3>${p.summary ? `<p>${esc(p.summary)}</p>` : ""}
+<div class="tl-body"><time>${esc(fmt(p.created, lang, { year: "numeric", month: "short" }))}</time><h3><span class="dot st-${p.status}"></span>${esc(p.name)}</h3>${p.summary ? `<p>${esc(p.summary)}</p>` : ""}
 <div class="tl-tags">${techOf(p).map((t) => `<span>${esc(t)}</span>`).join("")}</div></div></a></li>`;
       })
       .join("");

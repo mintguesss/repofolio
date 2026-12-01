@@ -92,9 +92,10 @@ async function run() {
   const extras: AdminExtras = {};
   const wf = /\/\.github\/workflows\/([^@]+)@/.exec(process.env.GITHUB_WORKFLOW_REF ?? "")?.[1];
   if (hub && wf) extras.dispatch = { repo: hub, workflow: wf, ref: process.env.GITHUB_REF_NAME || "main" };
-  // "Don't add this to my site": remembered on the state branch.
+  // "Don't add this to my site": remembered on the state branch. "Have Claude write it": queued until Claude has.
   for (const req of requests) {
     if (req.op !== "site") continue;
+    if (req.act === "claude") { state.site = { dismissed: [], ...state.site, redo: [...new Set([...(state.site?.redo ?? []), req.repo])] }; continue; }
     const list = new Set(state.site?.dismissed ?? []);
     if (req.act === "dismiss") list.add(req.repo); else list.delete(req.repo);
     state.site = { ...state.site, dismissed: [...list] };

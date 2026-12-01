@@ -1565,7 +1565,7 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
 <div class="si-manual"><b>${esc(ST.manual)}</b>${Object.keys(FIELDS).map((k) => `<button type="button" class="btn ghost" data-si-new="${k}">＋ ${esc(ST.kinds[k])}</button>`).join("")}</div>
 <div id="si-editor"></div>
 <h3 class="si-h">${esc(ST.suggest)} <em>${sugs.length}</em></h3><p class="si-sub">${esc(ST.suggestSub)}</p>
-${sugs.length ? `<div class="si-list">${sugs.map((x) => `<article class="si-card" data-repo="${esc(x.repo)}">${x.form.image ? `<img src="${esc(x.form.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<div><div class="si-card-h"><b>${esc(x.form.title)}</b>${x.team ? `<span class="pill team">👥 ${esc(x.team)}</span>` : ""}<span class="si-repo">${esc(x.repo)}</span></div>${x.summary ? `<p>${esc(x.summary)}</p>` : `<p class="si-nozh">${esc(ST.noZh)}</p>`}${asHtml(x)}<div class="si-card-a">${kindsFor(x).map((k, i) => `<button type="button" class="btn ${i ? "ghost" : "primary"}" data-si-edit="${esc(x.repo)}" data-si-as="${k}">${esc(fill(ST.addAs, { k: ST.kinds[k] }))}</button>`).join("")}<button type="button" class="btn ghost" data-si-dismiss="${esc(x.repo)}">${esc(ST.dismiss)}</button></div></div></article>`).join("")}</div>` : `<p class="empty">${esc(ST.none)}</p>`}
+${sugs.length ? `<div class="si-list">${sugs.map((x) => `<article class="si-card" data-repo="${esc(x.repo)}">${x.form.image ? `<img src="${esc(x.form.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<div><div class="si-card-h"><b>${esc(x.form.title)}</b>${x.team ? `<span class="pill team">👥 ${esc(x.team)}</span>` : ""}<span class="si-repo">${esc(x.repo)}</span></div>${x.summary ? `<p>${esc(x.summary)}</p>` : `<p class="si-nozh">${esc(ST.noZh)}</p>`}${asHtml(x)}<div class="si-card-a">${kindsFor(x).map((k, i) => `<button type="button" class="btn ${i ? "ghost" : "primary"}" data-si-edit="${esc(x.repo)}" data-si-as="${k}">${esc(fill(ST.addAs, { k: ST.kinds[k] }))}</button>`).join("")}<button type="button" class="btn ghost" data-si-claude="${esc(x.repo)}"${x.waiting ? " disabled" : ""}>${esc(x.waiting ? ST.claudeWait : x.by === "llm" ? ST.claudeAgain : ST.claude)}</button><button type="button" class="btn ghost" data-si-dismiss="${esc(x.repo)}">${esc(ST.dismiss)}</button></div>${x.by ? `<small class="si-by">${esc(x.by === "llm" ? ST.byLlm : ST.byRules)}</small>` : ""}</div></article>`).join("")}</div>` : `<p class="empty">${esc(ST.none)}</p>`}
 ${onSiteHtml()}
 ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.length})</summary><p>${dis.map((x) => `<button type="button" class="pp-chip" data-si-restore="${esc(x.repo)}">${esc(x.form.title)} ↺</button>`).join(" ")}</p></details>` : ""}`;
     }
@@ -1610,6 +1610,13 @@ ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.le
     }
 
     app.addEventListener("click", async (e) => {
+      const cl = e.target.closest("[data-si-claude]");
+      if (cl) {
+        cl.disabled = true;
+        try { await dispatch([{ op: "site", repo: cl.dataset.siClaude, act: "claude" }], { reload: true }); cl.textContent = ST.claudeWait; toast(ST.claudeSent); }
+        catch (err) { cl.disabled = false; toast(err.message); }
+        return;
+      }
       const nw = e.target.closest("[data-si-new]"), ed = e.target.closest("[data-si-edit]"), dm = e.target.closest("[data-si-dismiss]"), rs = e.target.closest("[data-si-restore]");
       if (nw) openEditor(nw.dataset.siNew, blank(nw.dataset.siNew));
       else if (ed) { const sug = SITE.suggestions.find((x) => x.repo === ed.dataset.siEdit); if (sug) { const as = ed.dataset.siAs || "build", v = Object.assign(blank("build"), sug.form, { kind: "build" }); openEditor(as, as === "build" ? v : Object.assign(PK.convert(as, v), sug.as && sug.as.ptype ? { ptype: sug.as.ptype } : {}), sug); } }

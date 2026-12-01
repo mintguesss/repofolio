@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readmeIntro } from "../src/detect.js";
-import { draftFor, exampleDetail, isZh, kindOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
+import { draftFor, exampleDetail, isZh, kindOf, personalSite, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
 import { categoryOf, pickFeatured, selectShowcase } from "../src/render/public.js";
@@ -8,6 +8,7 @@ import { profileTitle, renderProfileSection } from "../src/render/card.js";
 import { renderSite } from "../src/render/site.js";
 import { applyPatch } from "../src/settings.js";
 import { ConfigSchema, parseProjectMeta } from "../src/schema.js";
+import { emptyState } from "../src/state.js";
 import type { Inventory, RepoRecord } from "../src/types.js";
 
 const NOW = new Date("2026-11-25T03:00:00Z");
@@ -204,4 +205,35 @@ describe("personal site: which section a repo goes in", () => {
 
 it("a paper-trading topic isn't research", () => {
   expect(kindOf(rec("NightMarket", { description: "Taiwan & US stock terminal", topics: ["paper-trading", "backtesting"] }))).toMatchObject({ kind: "build" });
+});
+
+describe("personal site: asking Claude to write a draft", () => {
+  const DATA = `export const siteData = {\n  projects: [\n  ],\n  builds: [\n    {\n      id: "old",\n      title: "Old",\n      group: "Full-stack",\n    },\n  ],\n}\n`;
+  const client = { getText: async (p: string) => (p.includes("portfolio.ts") ? DATA : ""), get: async () => [] } as never;
+  const parsed = { subtitle: "s", description: "d", oneLiner: "o", metadata: [], highlights: [{ title: "t", desc: "d", detail: "x" }], problem: ["p"], features: [{ title: "f", summary: "s", detail: "d" }], decisions: [{ tab: "零依賴", title: "不用套件", body: "b", tradeoff: "" }], architecture: ["a"], techStack: ["Python"], tags: ["Python"] };
+  const meter = (on: boolean) => {
+    const calls: string[] = [];
+    return { calls, allowed: () => on, model: () => "m", record: () => {}, client: () => ({ messages: { parse: async (q: { messages: { content: string }[] }) => { calls.push(/<repo>[\s\S]*?me\/(\w+)/.exec(q.messages[0]!.content)?.[1] ?? "?"); return { stop_reason: "end_turn", usage: {}, parsed_output: parsed }; } } }) };
+  };
+  const repos = ["a", "b", "c", "d"].map((n, i) => rec(n, { createdAt: days(10 + i * 10) })); // a newest, d oldest
+  const config = ConfigSchema.parse({ personalSite: { repo: "me/site" } });
+
+  it("writes the requested repo first, then clears the request", async () => {
+    const state = emptyState(NOW);
+    state.site = { dismissed: [], redo: ["me/d"] };
+    const m = meter(true);
+    const out = await personalSite({ config, client, repos, state, meter: m as never });
+    expect(out!.suggestions.map((x) => x.repo)).toEqual(["me/a", "me/b", "me/c", "me/d"]);
+    expect(out!.suggestions.find((x) => x.repo === "me/d")!.by).toBe("llm");
+    expect(out!.suggestions.find((x) => x.repo === "me/c")!.by).toBe("rules"); // 3 per run: d, a, b
+    expect(state.site.redo).toBeUndefined();
+  });
+
+  it("keeps waiting while the budget is used up", async () => {
+    const state = emptyState(NOW);
+    state.site = { dismissed: [], redo: ["me/d"] };
+    const out = await personalSite({ config, client, repos, state, meter: meter(false) as never });
+    expect(out!.suggestions.find((x) => x.repo === "me/d")).toMatchObject({ by: "rules", waiting: true });
+    expect(state.site.redo).toEqual(["me/d"]);
+  });
 });

@@ -137,6 +137,8 @@ export interface State {
   /** Personal website: repos the owner chose not to add (owner/name). */
   site?: {
     dismissed: string[];
+    /** Repos the owner asked Claude to (re)write, first in line on the next runs until Claude has. */
+    redo?: string[];
     /** Drafts per public repo (owner/name), kept until the repo is pushed again. */
     drafts?: Record<string, { pushedAt: string; v?: number; draft: import("./personal.js").SiteSuggestion }>;
   };

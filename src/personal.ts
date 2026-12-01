@@ -20,6 +20,8 @@ export interface SiteSuggestion {
   by: "llm" | "rules";
   /** The site section suggested from the repo's type (the form itself is always a full `builds` draft). */
   as?: { kind: "project" | "build"; why: KindWhy; ptype?: "project" | "research" };
+  /** The owner asked Claude to write it and Claude hasn't yet (budget used up, or the call failed). */
+  waiting?: boolean;
   form: Record<string, string>;
 }
 
@@ -393,9 +395,12 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
   const card = exampleCard(data);
   let budget = AI_PER_RUN;
   const out: SiteSuggestion[] = [];
-  for (const r of fresh) {
+  // Repos the owner asked Claude to write go first, past their cached draft (even one Claude wrote before).
+  const redo = new Set((o.state.site.redo ?? []).filter((k) => !dismissed.has(k) && fresh.some((r) => r.fullName === k)));
+  const order = [...fresh.filter((r) => redo.has(r.fullName)), ...fresh.filter((r) => !redo.has(r.fullName))];
+  for (const r of order) {
     const hit = cache[r.fullName];
-    if (hit && hit.pushedAt === r.pushedAt && (hit.draft.by === "llm" || (hit.v === DRAFT_V && !o.meter?.allowed("site")))) { out.push(hit.draft); continue; }
+    if (!redo.has(r.fullName) && hit && hit.pushedAt === r.pushedAt && (hit.draft.by === "llm" || (hit.v === DRAFT_V && !o.meter?.allowed("site")))) { out.push(hit.draft); continue; }
     const open = !dismissed.has(r.fullName);
     const readme = open ? (await o.client.getText(`/repos/${r.fullName}/readme`).catch(() => null)) ?? "" : "";
     const zhReadme = open && !isZh(readme.slice(0, 3000)) ? await chineseReadme(o.client, r) : "";
@@ -406,13 +411,18 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
       draft = (await aiDraft(r, { meter: o.meter, base: draft, readme, files, example, card, log: o.log })) ?? draft;
     }
     if (draft.by === "llm" || !o.meter?.allowed("site")) cache[r.fullName] = { pushedAt: r.pushedAt, v: DRAFT_V, draft };
+    if (draft.by === "llm") redo.delete(r.fullName);
+    else if (redo.has(r.fullName) && !o.meter?.allowed("site")) { o.log?.(`::notice::personal site: Claude will write ${r.fullName} once the budget allows (llm.monthlyBudget)`); }
     out.push(draft);
   }
+  // Back to the newest-first order; the queue keeps only the ones Claude hasn't written yet.
+  out.sort((a, b) => fresh.findIndex((r) => r.fullName === a.repo) - fresh.findIndex((r) => r.fullName === b.repo));
+  o.state.site.redo = redo.size ? [...redo] : undefined;
   // Forget drafts for repos that are on the site now (or gone).
   const live = new Set(fresh.map((r) => r.fullName));
   for (const k of Object.keys(cache)) if (!live.has(k)) delete cache[k];
   // The suggested section is worked out fresh each run (cached drafts predate it, and the rules may change).
-  for (const d of out) { const r = fresh.find((x) => x.fullName === d.repo); if (r) d.as = kindOf(r); }
+  for (const d of out) { const r = fresh.find((x) => x.fullName === d.repo); if (r) d.as = kindOf(r); d.waiting = redo.has(d.repo) || undefined; }
   return {
     ...base,
     ok: true,

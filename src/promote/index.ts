@@ -21,7 +21,7 @@ export const RequestSchema = z.array(z.discriminatedUnion("op", [
   z.object({ op: z.literal("draft"), repo: z.string(), style: postStyle.optional() }),
   z.object({ op: z.literal("redraft"), id: z.string(), style: postStyle }),
   z.object({ op: z.literal("config"), set: ConfigPatchSchema }),
-  z.object({ op: z.literal("site"), repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), act: z.enum(["dismiss", "restore"]) }),
+  z.object({ op: z.literal("site"), repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), act: z.enum(["dismiss", "restore", "claude"]) }),
 ])).max(50);
 export type PromoteRequest = z.infer<typeof RequestSchema>[number];
 

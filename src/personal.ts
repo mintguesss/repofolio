@@ -401,7 +401,16 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
   const order = [...fresh.filter((r) => redo.has(r.fullName)), ...fresh.filter((r) => !redo.has(r.fullName))];
   for (const r of order) {
     const hit = cache[r.fullName];
-    if (!redo.has(r.fullName) && hit && hit.pushedAt === r.pushedAt && (hit.draft.by === "llm" || (hit.v === DRAFT_V && !o.meter?.allowed("site")))) { out.push(hit.draft); continue; }
+    if (!redo.has(r.fullName) && hit && hit.pushedAt === r.pushedAt && (hit.draft.by === "llm" || (hit.v === DRAFT_V && !o.meter?.allowed("site")))) {
+      // Drafts cached before the screenshots field get it once, from the README.
+      if (hit.draft.form.screenshots === undefined && !dismissed.has(r.fullName)) {
+        const md = (await o.client.getText(`/repos/${r.fullName}/readme`).catch(() => null)) ?? "";
+        const zh = !isZh(md.slice(0, 3000)) ? await chineseReadme(o.client, r) : "";
+        hit.draft.form.screenshots = screenshotsOf(r, zh || md);
+      }
+      out.push(hit.draft);
+      continue;
+    }
     const open = !dismissed.has(r.fullName);
     const readme = open ? (await o.client.getText(`/repos/${r.fullName}/readme`).catch(() => null)) ?? "" : "";
     const zhReadme = open && !isZh(readme.slice(0, 3000)) ? await chineseReadme(o.client, r) : "";

@@ -6,7 +6,7 @@ import type { GitHubClient } from "./github.js";
 import type { State } from "./state.js";
 import type { RepoRecord } from "./types.js";
 import { personalKit } from "./personal-kit.js";
-import { readmeIntro } from "./detect.js";
+import { readmeImages, readmeIntro } from "./detect.js";
 
 /** A form pre-filled from a repo, in the personal site's own fields. Strings only (the admin page edits them). */
 export interface SiteSuggestion {
@@ -241,6 +241,7 @@ export function draftFor(r: RepoRecord, groups: string[], readme = "", zhReadme 
       decisions: dec.map((p) => `${cell(shortTitle(p.head, 12))} | ${cell(p.head)} | ${cell(p.body)} | `).join("\n"),
       architecture: arch.join("\n"),
       techStack: tags.join(", "),
+      screenshots: screenshotsOf(r, zhReadme || readme),
     },
   };
 }
@@ -432,4 +433,15 @@ export async function personalSite(o: { config: Config; client: GitHubClient; re
     counts: Object.fromEntries(["projects", "builds", "awards", "certifications", "experience"].map((sec) => [sec, K.count(data, sec)])),
     groups,
   };
+}
+
+/** Screenshot lines ("url | caption") for the detail page: the README's own images, minus the cover. */
+export function screenshotsOf(r: RepoRecord, readme: string, max = 6): string {
+  const cover = r.meta.image ?? r.cover ?? "";
+  const generic = /^(screenshot|screen ?shot|image|img|demo|preview|圖片|截圖)?\s*\d*$/i;
+  return readmeImages(readme, r.fullName, r.defaultBranch || "HEAD")
+    .filter((x) => x.src !== cover)
+    .slice(0, max)
+    .map((x) => `${x.src} | ${generic.test(x.alt) ? "" : cell(x.alt)}`.trimEnd())
+    .join("\n");
 }

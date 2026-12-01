@@ -320,33 +320,39 @@ const NOT_COVER_RE = /icon|logo|favicon|badge|avatar|mipmap|architecture|diagram
 const BADGE_RE = /shields\.io|badge|badgen|\/actions\/workflows\/|codecov|travis-ci|circleci|coveralls|deepsource|sonarcloud|vercel\.com\/button|deploy-button|herokucdn|\.svg(\?|$)|img\.youtube|skillicons|readme-stats|github-readme|komarev|visitor/i;
 
 /**
- * First real image in a README (screenshots, not badges), resolved to an absolute URL.
- * Relative paths become raw.githubusercontent.com links, so this is only useful for public repos.
+ * Real images in a README (screenshots, not badges or logos), in order, resolved to absolute URLs, with their alt
+ * text. Relative paths become raw.githubusercontent.com links, so this is only useful for public repos.
  */
-export function readmeImage(md: string, fullName: string, branch: string): string | undefined {
+export function readmeImages(md: string, fullName: string, branch: string): { src: string; alt: string }[] {
   const cleaned = md.replace(/<!--[\s\S]*?-->/g, "").replace(/```[\s\S]*?```/g, "");
-  const found: string[] = [];
-  for (const m of cleaned.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|<img[^>]+src=["']([^"']+)["']/gi)) {
-    const src = (m[1] ?? m[2] ?? "").trim();
-    if (src) found.push(src);
-  }
-  for (const src of found) {
-    if (BADGE_RE.test(src) || src.startsWith("data:") || NOT_COVER_RE.test(src.split("?")[0]!.split("/").pop() ?? "")) continue;
-    if (/^https?:\/\//i.test(src)) {
-      return src.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\//, "https://raw.githubusercontent.com/$1/");
+  const out: { src: string; alt: string }[] = [];
+  const decode = (seg: string) => {
+    try {
+      return decodeURIComponent(seg);
+    } catch {
+      return seg;
     }
-    const path = src.replace(/^\.?\//, "").replace(/\?raw=true$/, "");
-    if (!/\.(png|jpe?g|gif|webp|avif)$/i.test(path)) continue;
-    const decode = (seg: string) => {
-      try {
-        return decodeURIComponent(seg);
-      } catch {
-        return seg;
-      }
-    };
-    return `https://raw.githubusercontent.com/${fullName}/${branch}/${path.split("/").map((seg) => encodeURIComponent(decode(seg))).join("/")}`;
+  };
+  for (const m of cleaned.matchAll(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|<img([^>]+)>/gi)) {
+    const tag = m[3] ?? "";
+    const src = (m[2] ?? /src=["']([^"']+)["']/i.exec(tag)?.[1] ?? "").trim();
+    const alt = (m[1] ?? /alt=["']([^"']*)["']/i.exec(tag)?.[1] ?? "").trim();
+    if (!src || BADGE_RE.test(src) || src.startsWith("data:") || NOT_COVER_RE.test(src.split("?")[0]!.split("/").pop() ?? "")) continue;
+    let url: string;
+    if (/^https?:\/\//i.test(src)) url = src.replace(/^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\//, "https://raw.githubusercontent.com/$1/");
+    else {
+      const path = src.replace(/^\.?\//, "").replace(/\?raw=true$/, "");
+      if (!/\.(png|jpe?g|gif|webp|avif)$/i.test(path)) continue;
+      url = `https://raw.githubusercontent.com/${fullName}/${branch}/${path.split("/").map((seg) => encodeURIComponent(decode(seg))).join("/")}`;
+    }
+    if (!out.some((x) => x.src === url)) out.push({ src: url, alt });
   }
-  return undefined;
+  return out;
+}
+
+/** First real image in a README (see readmeImages). */
+export function readmeImage(md: string, fullName: string, branch: string): string | undefined {
+  return readmeImages(md, fullName, branch)[0]?.src;
 }
 
 /** Best screenshot-like image in a repo tree, as a raw URL. Used when the README has none. */

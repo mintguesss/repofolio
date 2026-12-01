@@ -128,6 +128,7 @@ export function personalKit() {
       if (kind === "project") {
         return { ...P, id, entry: { id, title: s(f.title), subtitle: s(f.subtitle), period: s(f.period), type: { __raw: JSON.stringify(s(f.ptype) === "research" ? "research" : "project") + " as const" }, tags, description: s(f.description), highlights: rows(f.highlights, 1).map((r) => r[0]), image: s(f.image), link: s(f.link) } };
       }
+      const shots = rows(f.screenshots, 2).filter(([src]) => src).map(([src, caption]) => ({ src, caption }));
       const decisions = rows(f.decisions, 4).map(([tab, title, body, tradeoff]) => ({ tab, title: title || tab, body: [body || title || tab], tradeoff: tradeoff || undefined }));
       return {
         ...P,
@@ -137,6 +138,8 @@ export function personalKit() {
           oneLiner: s(f.oneLiner) || s(f.description),
           metadata: rows(f.metadata, 2).map(([label, value]) => ({ label, value })),
           links: { github: s(f.github), demo: s(f.demo) },
+          // Shown after the cover in the page's carousel; left out when there are none.
+          screenshots: shots.length ? shots : undefined,
           highlights: rows(f.highlights, 3).map(([title, desc, detail], i) => ({ title, desc, detail, color: COLORS[i % COLORS.length] })),
           problem: paras(f.problem).length ? paras(f.problem) : [s(f.description)],
           features: rows(f.features, 3).map(([title, summary, detail]) => ({ title, summary, detail: detail || summary })),

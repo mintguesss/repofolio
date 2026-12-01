@@ -1513,7 +1513,7 @@ export function clientMain(): void {
     const FIELDS = {
       project: [["title"], ["subtitle"], ["id"], ["period"], ["ptype", "sel", ["project", "research"]], ["tags"], ["description", "area", 4], ["highlights", "area", 4, "highlights_project"], ["image", "img"], ["link"]],
       build: [["title"], ["subtitle"], ["id"], ["group", "group"], ["period"], ["tags"], ["description", "area", 3], ["image", "img"], ["github"], ["demo"],
-        ["oneLiner", "area", 2, null, 1], ["metadata", "area", 3, null, 1], ["highlights", "area", 4, "highlights_build", 1], ["problem", "area", 4, null, 1], ["features", "area", 4, null, 1], ["decisions", "area", 3, null, 1], ["architecture", "area", 4, null, 1], ["techStack", null, null, null, 1]],
+        ["oneLiner", "area", 2, null, 1], ["metadata", "area", 3, null, 1], ["highlights", "area", 4, "highlights_build", 1], ["problem", "area", 4, null, 1], ["features", "area", 4, null, 1], ["decisions", "area", 3, null, 1], ["architecture", "area", 4, null, 1], ["techStack", null, null, null, 1], ["screenshots", "shots", 4, "shots", 1]],
       award: [["title"], ["year"], ["org"], ["category", "sel", ["competition", "school"]], ["image", "img"], ["link"]],
       cert: [["name"], ["issuer"], ["date"], ["image", "img"], ["objectPosition"]],
       experience: [["role"], ["company"], ["period"], ["desc", "area", 2], ["tags"]],
@@ -1529,6 +1529,7 @@ export function clientMain(): void {
       if (t === "area") return `<div class="si-f wide">${label}<textarea id="${id}" name="${k}" rows="${x}">${val}</textarea></div>`;
       if (t === "sel") return `<div class="si-f">${label}<select id="${id}" name="${k}">${x.map((o) => `<option value="${o}"${v[k] === o ? " selected" : ""}>${esc(ST.options[o] || o)}</option>`).join("")}</select></div>`;
       if (t === "group") return `<div class="si-f">${label}<input id="${id}" name="${k}" value="${val}" list="si-groups" autocomplete="off"><datalist id="si-groups">${SITE.groups.map((g) => `<option value="${esc(g)}">`).join("")}</datalist></div>`;
+      if (t === "shots") return `<div class="si-f wide">${label}<textarea id="${id}" name="${k}" rows="${x}" placeholder="${esc(ST.shotsPh)}">${val}</textarea><label class="btn ghost si-file si-shots-add">📷 ${esc(ST.shotsAdd)}<input type="file" accept="image/*" multiple hidden data-shots></label></div>`;
       if (t === "img") return `<div class="si-f wide si-img"><label>${esc(ST.image)} <small>${esc(ST.imageHint)}</small></label><div class="si-img-row"><div class="si-prev">${v.image ? `<img src="${esc(v.image)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(ST.noImage)}</span>`}</div><div class="si-img-in"><label class="btn ghost si-file">📷 ${esc(ST.imageFile)}<input type="file" accept="image/*" hidden></label><input name="image" value="${val}" placeholder="${esc(ST.imageUrl)}" autocomplete="off"></div></div></div>`;
       return `<div class="si-f${detail ? " wide" : ""}">${label}<input id="${id}" name="${k}" value="${val}" autocomplete="off"></div>`;
     }
@@ -1572,21 +1573,33 @@ ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.le
     render();
 
     let pick = null; // the photo chosen in the open form
+    const shotFiles = new Map(); // screenshots picked in the open form, by the "upload:…" key on their line
     let memo = {}; // values per kind while the form is open
     const SHARED = ["title", "subtitle", "id", "period", "tags", "description", "image"];
     function openEditor(kind, v, sug, keep) {
-      if (!keep) { pick = null; memo = {}; }
+      if (!keep) { pick = null; memo = {}; shotFiles.clear(); }
       const ed = $("#si-editor");
       ed.innerHTML = form(kind, v, sug);
       ed.scrollIntoView({ behavior: "smooth", block: "start" });
       const f = $("form", ed);
-      const file = $("input[type=file]", f);
+      const file = $("input[type=file]:not([data-shots])", f);
       if (file) file.addEventListener("change", () => {
         const fl = file.files && file.files[0];
         if (!fl) return;
         pick = fl;
         $(".si-prev", f).innerHTML = `<img src="${URL.createObjectURL(fl)}" alt="">`;
         $("input[name=image]", f).value = "";
+      });
+      // Picked screenshots go in as "upload:n-name | " lines; saving uploads them and writes the site path instead.
+      const shotIn = $("input[data-shots]", f), shotTa = $("textarea[name=screenshots]", f);
+      if (shotIn && shotTa) shotIn.addEventListener("change", () => {
+        [...(shotIn.files || [])].forEach((fl) => {
+          const key = `upload:${shotFiles.size + 1}-${fl.name.replace(/[|\s]+/g, "_")}`;
+          shotFiles.set(key, fl);
+          shotTa.value = (shotTa.value.trim() ? shotTa.value.trim() + "\n" : "") + key + " | ";
+        });
+        shotIn.value = "";
+        shotTa.focus();
       });
       const urlIn = $("input[name=image]", f);
       if (urlIn) urlIn.addEventListener("change", () => { pick = null; const u = urlIn.value.trim(); $(".si-prev", f).innerHTML = u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc(ST.noImage)}</span>`; });
@@ -1702,6 +1715,25 @@ ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.le
           }
           files.push({ path: SITE.publicDir + "/" + rel, content: await b64(blob), encoding: "base64" });
           v.image = (SITE.base || "") + "/" + rel;
+        }
+        // Screenshots: picked files and image URLs (README screenshots, etc.) are copied into the site, one folder per build.
+        if (kind === "build" && String(v.screenshots || "").trim()) {
+          const keep = [];
+          let n = 1;
+          const dir = "builds/" + (PK.slugify(v.id || v.title) || "item");
+          for (const line of String(v.screenshots).split(/\r?\n/).filter((l) => l.trim())) {
+            const bar = line.indexOf("|");
+            const src = (bar < 0 ? line : line.slice(0, bar)).trim(), cap = bar < 0 ? "" : line.slice(bar + 1).trim();
+            let blob = src.startsWith("upload:") ? shotFiles.get(src) || null : null;
+            if (!blob && /^https?:\/\//.test(src)) { const r = await fetch(src).catch(() => null); if (r && r.ok) blob = await r.blob(); }
+            if (blob) {
+              const { blob: small, ext } = await shrink(blob);
+              const rel = `${dir}/${n++}.${ext}`;
+              files.push({ path: SITE.publicDir + "/" + rel, content: await b64(small), encoding: "base64" });
+              keep.push(`${SITE.base || ""}/${rel} | ${cap}`);
+            } else if (!src.startsWith("upload:")) keep.push(line);
+          }
+          v.screenshots = keep.join("\n");
         }
         const out = PK.apply(kind, v, data, details);
         files.push({ path: SITE.data, content: out.data, encoding: "utf-8" });

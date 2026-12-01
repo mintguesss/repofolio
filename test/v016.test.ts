@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readmeIntro } from "../src/detect.js";
-import { draftFor, exampleDetail, isZh, kindOf, personalSite, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
+import { readmeImages, readmeIntro } from "../src/detect.js";
+import { draftFor, exampleDetail, isZh, kindOf, personalSite, screenshotsOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
 import { categoryOf, pickFeatured, selectShowcase } from "../src/render/public.js";
@@ -235,5 +235,34 @@ describe("personal site: asking Claude to write a draft", () => {
     const out = await personalSite({ config, client, repos, state, meter: meter(false) as never });
     expect(out!.suggestions.find((x) => x.repo === "me/d")).toMatchObject({ by: "rules", waiting: true });
     expect(state.site.redo).toEqual(["me/d"]);
+  });
+});
+
+describe("personal site: screenshots", () => {
+  const MD = `# App\n\n![CI](https://github.com/me/app/actions/workflows/ci.yml/badge.svg)\n<img src="docs/logo.png" width="96">\n\n![看盤](docs/screenshots/chart-zh.png)\n\n| a | b |\n|---|---|\n| ![AI 選股](docs/screenshots/ai-zh.png) | <img src="docs/screenshots/mobile.jpg" alt="手機版" width="180"> |\n\n![screenshot](https://example.com/x.webp)\n`;
+
+  it("lists the README's screenshots with their alt text, skipping badges and logos", () => {
+    expect(readmeImages(MD, "me/app", "main")).toEqual([
+      { src: "https://raw.githubusercontent.com/me/app/main/docs/screenshots/chart-zh.png", alt: "看盤" },
+      { src: "https://raw.githubusercontent.com/me/app/main/docs/screenshots/ai-zh.png", alt: "AI 選股" },
+      { src: "https://raw.githubusercontent.com/me/app/main/docs/screenshots/mobile.jpg", alt: "手機版" },
+      { src: "https://example.com/x.webp", alt: "screenshot" },
+    ]);
+  });
+
+  it("drafts them as url | caption lines without the cover or generic captions", () => {
+    const r = rec("app", { cover: "https://raw.githubusercontent.com/me/app/main/docs/screenshots/chart-zh.png" });
+    expect(screenshotsOf(r, MD).split("\n")).toEqual([
+      "https://raw.githubusercontent.com/me/app/main/docs/screenshots/ai-zh.png | AI 選股",
+      "https://raw.githubusercontent.com/me/app/main/docs/screenshots/mobile.jpg | 手機版",
+      "https://example.com/x.webp |",
+    ]);
+  });
+
+  it("writes them into the detail entry, and leaves the key out when there are none", () => {
+    const K = personalKit();
+    const base = { title: "App", id: "app", screenshots: "/b/builds/app/1.png | 首頁\n\n/b/builds/app/2.png" };
+    expect(K.build("build", base).detail!.screenshots).toEqual([{ src: "/b/builds/app/1.png", caption: "首頁" }, { src: "/b/builds/app/2.png", caption: "" }]);
+    expect(K.build("build", { title: "App", id: "app" }).detail!.screenshots).toBeUndefined();
   });
 });

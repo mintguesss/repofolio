@@ -62,6 +62,8 @@ export interface RepoRecord {
   summary: string;
   summarySource: "meta" | "llm" | "description" | "readme" | "none";
   deployments: DetectedDeployment[];
+  /** Workflows with a schedule that can also be started by hand (the admin page's "run now"). */
+  jobs?: { file: string; name: string; cron: string[] }[];
   daysSincePush: number;
   stale: boolean;
   /** Owner's commits per week for the last 52 weeks (oldest first), from /stats/participation. */

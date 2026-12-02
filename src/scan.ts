@@ -1,5 +1,5 @@
 import { parse as parseYaml } from "yaml";
-import { detectFromFiles, detectStack, inferStatus, mergeDeployments, pickScreenshot, preferStableUrls, providerFromUrl, readmeExcerpt, readmeIntro, readmeImage } from "./detect.js";
+import { detectFromFiles, detectStack, scheduledJobs, inferStatus, mergeDeployments, pickScreenshot, preferStableUrls, providerFromUrl, readmeExcerpt, readmeIntro, readmeImage } from "./detect.js";
 import type { GhContentEntry, GhDeployment, GhDeploymentStatus, GhRepo, GhUser } from "./github.js";
 import { GitHubClient } from "./github.js";
 import { checkHealth, healthScore } from "./health.js";
@@ -151,12 +151,14 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
   const stack = detectStack(manifests.filter((m): m is string => !!m));
 
   // Workflows → deploy hints
-  let workflowTexts: string[] = [];
+  let workflowFiles: { path: string; text: string }[] = [];
   if (rootNames.includes(".github")) {
     const wf = (await client.get<GhContentEntry[]>(`/repos/${full}/contents/.github/workflows`)) ?? [];
     const files = wf.filter((e) => e.type === "file" && /\.ya?ml$/.test(e.name)).slice(0, 10);
-    workflowTexts = (await Promise.all(files.map((f) => client.getText(`/repos/${full}/contents/${f.path}`)))).filter((t): t is string => !!t);
+    workflowFiles = (await Promise.all(files.map(async (f) => ({ path: f.path, text: (await client.getText(`/repos/${full}/contents/${f.path}`)) ?? "" })))).filter((f) => !!f.text);
   }
+  const workflowTexts = workflowFiles.map((f) => f.text);
+  const jobs = scheduledJobs(workflowFiles);
 
   // Deployments from every source we have, most authoritative first.
   const fromMeta: DetectedDeployment[] = meta.deployments.map((d) => ({
@@ -293,6 +295,7 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
     summary,
     summarySource,
     deployments,
+    ...(jobs.length ? { jobs } : {}),
     daysSincePush,
     stale,
     showcase,

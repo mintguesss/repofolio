@@ -204,8 +204,28 @@ export function liveSection(d: ShowcaseData, s: SiteStrings, head: string, canAc
     ].join("");
     return `<li class="lv-row ${st}"><span class="lv-dot" title="${esc(L[st])}"></span><div class="lv-main"><b>${esc(r.p.name)}</b>${r.p.private ? `<span class="pill">${esc(s.private)}</span>` : ""}<a class="lv-url" href="${esc(r.dep.url)}" target="_blank" rel="noopener">${esc(host(r.dep.url))}</a></div><span class="lv-meta">${r.dep.provider ? `<span class="pp-chip">${esc(r.dep.provider)}</span>` : ""}<span class="lv-env">${esc(r.dep.name)}</span></span><span class="lv-resp">${!r.dep.ok ? esc(String(r.dep.status ?? L.down)) : r.dep.ms != null ? `${r.dep.ms} ms` : "—"}</span><span class="fxs lv-acts">${acts}</span></li>`;
   };
+  // Scheduled workflows that also take workflow_dispatch (admin data only): last run is read live, "run now" dispatches it.
+  const jobs = d.projects.flatMap((p) => (p.admin?.jobs ?? []).map((j) => ({ p, j })));
+  const every = (c: string): [string, number] | null => {
+    const f = c.trim().split(/\s+/);
+    if (f.length !== 5 || f.slice(2).some((x) => x !== "*") || !/^\d+$/.test(f[0]!)) return null;
+    if (f[1] === "*") return [L.every.h, 1];
+    const n = /^\*\/(\d+)$/.exec(f[1]!)?.[1];
+    if (n) return [L.every.nh.replace("{n}", n), Number(n)];
+    if (/^\d+$/.test(f[1]!)) return [L.every.d.replace("{t}", `${f[1]!.padStart(2, "0")}:${f[0]!.padStart(2, "0")}`), 24];
+    return null;
+  };
+  const jobRow = ({ p, j }: (typeof jobs)[number]) => {
+    const ev = j.cron.map(every);
+    const hours = ev.every((e) => e) ? Math.min(...ev.map((e) => e![1])) : 0;
+    const when = j.cron.map((c, i) => ev[i]?.[0] ?? c).join(" · ");
+    const site = p.deployments.find((x) => x.url)?.url ?? "";
+    return `<li class="jb-row" data-jb-repo="${esc(p.repo)}" data-jb-file="${esc(j.file)}" data-jb-ref="${esc(p.admin!.branch)}" data-jb-label="${esc(p.name)}" data-jb-every="${hours}"${site ? ` data-jb-link="${esc(site)}"` : ""}><div class="jb-main"><b>${esc(p.name)}</b><a class="jb-wf" href="https://github.com/${esc(p.repo)}/actions/workflows/${esc(j.file)}" target="_blank" rel="noopener">${esc(j.name)} ↗</a></div><span class="jb-cron" title="cron: ${esc(j.cron.join(", "))}">${esc(when)}</span><span class="jb-last">…</span><button type="button" class="btn ghost jb-run">⟳ ${esc(L.run)}</button></li>`;
+  };
+  const jobsHtml = jobs.length ? `<h3 class="lv-h jb-h reveal">${esc(L.jobs)}</h3><p class="lv-hint jb-sub reveal">${esc(L.jobsSub)}</p><ul class="lv-list jb-list reveal">${jobs.map(jobRow).join("")}</ul>` : "";
   return `<section id="live" class="sec">${head}
 <div class="adm-tools reveal">${canAct ? `<button type="button" class="btn ghost" data-refresh>⟳ ${esc(L.recheck)}</button>` : ""}</div>
+${jobsHtml}
 <div class="lv-sum reveal"><div class="lv-k up"><b>${rows.length - down - slowN}</b><span>${esc(L.up)}</span></div><div class="lv-k slow"><b>${slowN}</b><span>${esc(L.slow)}</span></div><div class="lv-k down"><b>${down}</b><span>${esc(L.down)}</span></div><div class="lv-k"><b>${none.length}</b><span>${esc(L.noDeploy)}</span></div></div>
 ${rows.length ? `<ul class="lv-list reveal">${rows.map(row).join("")}</ul>` : `<p class="empty reveal">${esc(L.none)}</p>`}
 ${none.length ? `<h3 class="lv-h reveal">${esc(L.noDeploy)}</h3><p class="lv-none reveal">${none.map((p) => `<span class="lv-nd"><a href="#" class="pp-chip" data-open="${esc(p.id)}">${esc(p.name)}</a>${gh(p) ? `<a class="lv-gh" href="${esc(gh(p)!)}" target="_blank" rel="noopener" title="${esc(L.githubHint)}" aria-label="${esc(L.github)}">↗</a>` : ""}</span>`).join(" ")}</p><p class="lv-hint reveal">${esc(L.hint)}</p>` : ""}

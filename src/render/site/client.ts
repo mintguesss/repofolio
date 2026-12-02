@@ -1380,6 +1380,58 @@ export function clientMain(): void {
       catch (e) { rb.disabled = false; toast(e.message); }
     }));
   }
+  /* ── scheduled workflows (live page): last run read live, "run now" dispatches it with the owner's token ── */
+  const jobRows = $$(".jb-row");
+  if (jobRows.length) {
+    const LV = S.live;
+    const ghGet = async (url) => {
+      const tok = load(TK), h = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+      let r = await fetch(url, { headers: tok ? Object.assign({ Authorization: "Bearer " + tok }, h) : h, cache: "no-store" });
+      if (!r.ok && tok) r = await fetch(url, { headers: h, cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
+    };
+    const lastRun = async (row) => {
+      const out = $(".jb-last", row), d = row.dataset;
+      try {
+        const run = ((await ghGet(`https://api.github.com/repos/${d.jbRepo}/actions/workflows/${encodeURIComponent(d.jbFile)}/runs?per_page=1`)).workflow_runs || [])[0];
+        if (!run) { out.textContent = LV.lastNone; return; }
+        const at = run.run_started_at || run.created_at, ev = (LV.ev && LV.ev[run.event]) || run.event;
+        out.textContent = LV.last.replace("{t}", ago(at)) + " · " + ev;
+        out.title = new Date(at).toLocaleString();
+        // Late: nothing for more than twice the schedule (and at least an hour over it).
+        const h = Number(d.jbEvery) || 0, age = (Date.now() - Date.parse(at)) / 3600000;
+        const late = h > 0 && run.status === "completed" && age > Math.max(2 * h, h + 1);
+        row.classList.toggle("late", late);
+        if (late) out.title += " · " + LV.late;
+      } catch (e) { out.textContent = "—"; }
+    };
+    jobRows.forEach(lastRun);
+    jobRows.forEach((row) => $(".jb-run", row).addEventListener("click", async (e) => {
+      const b = e.currentTarget, d = row.dataset, tok = load(TK);
+      if (!tok) {
+        const box = $("#pp-tok-box");
+        if (box) { goPage("admin"); setTimeout(() => { box.open = true; box.scrollIntoView({ block: "center", behavior: "smooth" }); }, 120); }
+        return toast(SP.needToken);
+      }
+      b.disabled = true;
+      const since = Date.now();
+      try {
+        const r = await fetch(`https://api.github.com/repos/${d.jbRepo}/actions/workflows/${encodeURIComponent(d.jbFile)}/dispatches`, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+          body: JSON.stringify({ ref: d.jbRef }),
+        });
+        if (r.status === 403 || r.status === 404) throw new Error(LV.noAccess.replace("{repo}", d.jbRepo));
+        if (!r.ok) { let m = ""; try { m = (await r.json()).message || ""; } catch (x) {} throw new Error(`${SP.failed} (${r.status}${m ? ": " + m : ""})`); }
+        b.textContent = "✓ " + LV.runSent;
+        await watchRuns(d.jbRepo, since, { label: d.jbLabel, link: d.jbLink });
+        await lastRun(row);
+      } catch (err) { toast(err.message); }
+      b.disabled = false;
+      b.textContent = "⟳ " + LV.run;
+    }));
+  }
   if (PR) {
     // Character count the way each platform counts (X: links = 23, CJK = 2).
     const seg = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter() : null;

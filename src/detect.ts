@@ -376,3 +376,25 @@ export function pickScreenshot(paths: string[], fullName: string, branch: string
   }
   return best ? `https://raw.githubusercontent.com/${fullName}/${branch}/${best.path.split("/").map(encodeURIComponent).join("/")}` : undefined;
 }
+
+export interface ScheduledJob {
+  /** Workflow file name under .github/workflows (what the dispatch API takes). */
+  file: string;
+  name: string;
+  cron: string[];
+}
+
+/** Workflows that run on a schedule and can also be started by hand (workflow_dispatch): the admin page offers "run now". */
+export function scheduledJobs(files: { path: string; text: string }[]): ScheduledJob[] {
+  const out: ScheduledJob[] = [];
+  for (const f of files) {
+    const t = f.text.replace(/\r\n?/g, "\n");
+    if (!/\bworkflow_dispatch\b/.test(t)) continue;
+    const cron = [...t.matchAll(/^[ \t-]*cron:[ \t]*["']?([^"'\n#]+?)["']?[ \t]*(?:#.*)?$/gm)].map((m) => m[1]!.trim()).filter(Boolean);
+    if (!cron.length) continue;
+    const file = f.path.split("/").pop()!;
+    const name = /^name:[ \t]*["']?(.+?)["']?[ \t]*$/m.exec(t)?.[1] ?? file;
+    out.push({ file, name, cron });
+  }
+  return out;
+}

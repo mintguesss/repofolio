@@ -98,6 +98,8 @@ export interface AdminInfo {
   competitors?: CompetitorReport;
   /** Public + showcased: the admin page can ask for a post about it. */
   postable?: boolean;
+  /** Scheduled workflows that also take workflow_dispatch: the admin page can run them now. */
+  jobs?: { file: string; name: string; cron: string[] }[];
   metrics: {
     openIssues: number;
     daysSincePush: number;
@@ -237,6 +239,7 @@ export function toAdmin(r: RepoRecord): PublicProject {
       archived: r.archived,
       fork: r.fork,
       postable: r.showcase && !r.private && !r.fork,
+      jobs: r.jobs,
       metrics: {
         openIssues: r.openIssues,
         daysSincePush: r.daysSincePush,

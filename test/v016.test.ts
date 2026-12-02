@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readmeImages, readmeIntro } from "../src/detect.js";
+import { readmeImages, readmeIntro, scheduledJobs } from "../src/detect.js";
 import { draftFor, exampleDetail, isZh, kindOf, personalSite, screenshotsOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
@@ -278,5 +278,23 @@ describe("personal site: reordering entries", () => {
     expect(out.slice(out.indexOf("  projects:"))).toBe(SRC.slice(SRC.indexOf("  projects:")));
     expect(K.reorder(K.reorder(SRC, "builds", ["c", "a", "b"]), "builds", ["a", "b", "c"])).toBe(SRC.replace("    }\n  ],", "    },\n  ],"));
     expect(siteEntries(out)[0]).toMatchObject({ id: "c" });
+  });
+});
+
+describe("scheduledJobs", () => {
+  it("lists workflows with a schedule that also take workflow_dispatch", () => {
+    const yena = "# 自動更新\r\nname: Auto update & deploy\r\n\r\non:\r\n  push:\r\n    branches: [main]\r\n  schedule:\r\n    - cron: \"23 * * * *\"\r\n  workflow_dispatch:\r\n";
+    const onlyCron = "name: Nightly\non:\n  schedule:\n    - cron: '0 3 * * *'\n";
+    const noCron = "name: CI\non: [push, workflow_dispatch]\n";
+    const two = "on:\n  workflow_dispatch: {}\n  schedule:\n    - cron: '0 */6 * * *' # every 6h\n    - cron: 15 4 * * 1\n";
+    expect(scheduledJobs([
+      { path: ".github/workflows/update.yml", text: yena },
+      { path: ".github/workflows/nightly.yml", text: onlyCron },
+      { path: ".github/workflows/ci.yml", text: noCron },
+      { path: ".github/workflows/two.yaml", text: two },
+    ])).toEqual([
+      { file: "update.yml", name: "Auto update & deploy", cron: ["23 * * * *"] },
+      { file: "two.yaml", name: "two.yaml", cron: ["0 */6 * * *", "15 4 * * 1"] },
+    ]);
   });
 });

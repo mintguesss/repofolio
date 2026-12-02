@@ -15,6 +15,7 @@ import { personalSite } from "./personal.js";
 import type { AdminExtras } from "./render/site/promo.js";
 import { scan } from "./scan.js";
 import { GitHubStateStore, emptyState, type State } from "./state.js";
+import { collectPulse, mergeTraffic } from "./pulse.js";
 import { Summarizer } from "./summarize.js";
 import { VERSION } from "./version.js";
 
@@ -99,6 +100,15 @@ async function run() {
     const list = new Set(state.site?.dismissed ?? []);
     if (req.act === "dismiss") list.add(req.repo); else list.delete(req.repo);
     state.site = { ...state.site, dismissed: [...list] };
+  }
+  // Traffic, new stars and forks for the admin overview; daily traffic accumulates on the state branch.
+  if (config.admin.enabled) {
+    const pulse = await collectPulse(client, full.repos, { log: (m) => console.log(m), self: [...full.owners, ...config.owners, ...(full.profile ? [full.profile.login] : [])] }).catch((e) => { console.log(`::warning::traffic: ${(e as Error).message.slice(0, 200)}`); return undefined; });
+    if (pulse) {
+      // Traffic is the owner's private data: keep history only where nobody else can read it.
+      if (store && (!!password || hubRepo?.private === true)) { state.traffic = mergeTraffic(state.traffic, pulse.traffic); pulse.traffic = state.traffic; }
+      extras.pulse = pulse;
+    }
   }
   if (config.personalSite.repo && config.admin.enabled) {
     extras.site = await personalSite({ config, client, repos: full.repos, state, meter, log: (m) => console.log(m) })

@@ -231,3 +231,44 @@ ${rows.length ? `<ul class="lv-list reveal">${rows.map(row).join("")}</ul>` : `<
 ${none.length ? `<h3 class="lv-h reveal">${esc(L.noDeploy)}</h3><p class="lv-none reveal">${none.map((p) => `<span class="lv-nd"><a href="#" class="pp-chip" data-open="${esc(p.id)}">${esc(p.name)}</a>${gh(p) ? `<a class="lv-gh" href="${esc(gh(p)!)}" target="_blank" rel="noopener" title="${esc(L.githubHint)}" aria-label="${esc(L.github)}">↗</a>` : ""}</span>`).join(" ")}</p><p class="lv-hint reveal">${esc(L.hint)}</p>` : ""}
 </section>`;
 }
+
+/** Admin overview: daily views (30 days), most viewed repos, where visitors came from, and new stars / forks. */
+export function pulseSection(d: ShowcaseData, s: SiteStrings, pulse: import("../../pulse.js").Pulse | undefined, now = new Date()): string {
+  if (!pulse) return "";
+  const X = s.adminx;
+  const byRepo = new Map(d.projects.map((p) => [p.repo, p]));
+  const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+  const name = (full: string) => {
+    const p = byRepo.get(full);
+    return p ? `<button type="button" class="linklike" data-open="${esc(p.id)}">${esc(p.name)}</button>` : `<span class="linklike">${esc(full.split("/")[1] ?? full)}</span>`;
+  };
+  const card = (title: string, body: string, cls = "") => `<div class="ov-card reveal${cls}"><h4>${esc(title)}</h4>${body}</div>`;
+  const T = Object.entries(pulse.traffic);
+  const cards: string[] = [];
+  if (pulse.denied && !T.length) {
+    cards.push(card(X.daily, `<p class="ov-meta">${esc(X.denied)} <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">${esc(X.deniedLink)} ↗</a></p>`, " ov-wide"));
+  } else {
+    // Last 30 days, every repo added up; days GitHub didn't report count as zero.
+    const days = Array.from({ length: 30 }, (_, i) => new Date(now.getTime() - (29 - i) * 86_400_000).toISOString().slice(0, 10));
+    const daily = days.map((day) => T.reduce((a, [, t]) => { const v = t.d[day]; return v ? [a[0]! + v[0], a[1]! + v[1]] : a; }, [0, 0]));
+    const max = Math.max(1, ...daily.map((v) => v[0]!));
+    const v14 = T.reduce((a, [, t]) => a + (t.t?.[0] ?? 0), 0), u14 = T.reduce((a, [, t]) => a + (t.t?.[1] ?? 0), 0);
+    const v30 = daily.reduce((a, v) => a + v[0]!, 0);
+    const bars = `<div class="ov-cols ov-days">${daily.map((v, i) => `<i style="height:${v[0] ? Math.max(6, (v[0] / max) * 100) : 3}%"${v[0] ? "" : ' class="z"'} title="${md(days[i]!)} · ${v[0]} ${esc(X.viewsUnit)} · ${v[1]} ${esc(X.visitorsUnit)}"></i>`).join("")}</div><div class="ov-axis"><span>${md(days[0]!)}</span><span>${md(days[29]!)}</span></div>`;
+    cards.push(card(X.daily, `<ul class="ov-nums"><li><b>${v14}</b>${esc(X.views14)}</li><li><b>${u14}</b>${esc(X.visitors14)}</li><li><b>${v30}</b>${esc(X.views30)}</li></ul>${bars}<p class="ov-meta">${esc(v30 ? X.historyNote : X.noViews)}</p>`, " ov-wide"));
+    const top = T.filter(([, t]) => (t.t?.[0] ?? 0) > 0).sort((a, b) => (b[1].t![0] - a[1].t![0]) || (b[1].t![1] - a[1].t![1])).slice(0, 6);
+    if (top.length) cards.push(card(X.topRepos, `<ul class="ov-list">${top.map(([k, t]) => `<li>${name(k)}<b>${t.t![0]} ${esc(X.viewsUnit)} · ${t.t![1]} ${esc(X.visitorsUnit)}</b></li>`).join("")}</ul>`));
+    const refs = new Map<string, [number, number]>();
+    for (const [, t] of T) for (const [site, c, u] of t.refs ?? []) { const o = refs.get(site) ?? [0, 0]; refs.set(site, [o[0] + c, o[1] + u]); }
+    const topRefs = [...refs.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, 7);
+    cards.push(card(X.referrers, topRefs.length ? `<ul class="ov-list">${topRefs.map(([site, [c, u]]) => `<li><span class="linklike">${esc(site)}</span><b>${c} ${esc(X.viewsUnit)} · ${u} ${esc(X.visitorsUnit)}</b></li>`).join("")}</ul>` : `<p class="ov-meta">${esc(X.noRefs)}</p>`));
+  }
+  const ev = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 30 * 86_400_000);
+  const week = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 7 * 86_400_000);
+  const ws = week.filter((e) => e.kind === "star").length, wf = week.length - ws;
+  const evList = ev.length
+    ? `<ul class="ov-list ov-ev">${ev.slice(0, 10).map((e) => `<li><span class="ev-k ${e.kind}">${e.kind === "star" ? "★" : "⑂"}</span>${name(e.repo)}<a class="ev-u" href="https://github.com/${esc(e.user)}" target="_blank" rel="noopener">${esc(e.user)}</a><b>${md(e.at)}</b></li>`).join("")}</ul>`
+    : `<p class="ov-meta">${esc(X.noEvents)}</p>`;
+  cards.push(card(X.events, `<ul class="ov-nums"><li><b>+${ws}</b>${esc(X.weekStars)}</li><li><b>+${wf}</b>${esc(X.weekForks)}</li></ul>${evList}`));
+  return `<h3 class="sub-h">${esc(X.pulse)}</h3><div class="adm-ov">${cards.join("")}</div>`;
+}

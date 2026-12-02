@@ -3,6 +3,7 @@ import { detectFromFiles, detectStack, scheduledJobs, inferStatus, mergeDeployme
 import type { GhContentEntry, GhDeployment, GhDeploymentStatus, GhRepo, GhUser } from "./github.js";
 import { GitHubClient } from "./github.js";
 import { checkHealth, healthScore } from "./health.js";
+import { failingRuns } from "./pulse.js";
 import { parseProjectMeta, type Config } from "./schema.js";
 import type { Summarizer } from "./summarize.js";
 import type { DetectedDeployment, Inventory, Profile, RepoRecord } from "./types.js";
@@ -159,6 +160,8 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
   }
   const workflowTexts = workflowFiles.map((f) => f.text);
   const jobs = scheduledJobs(workflowFiles);
+  // Workflows whose latest run failed (your own, live repos only).
+  const ci = workflowFiles.length && !gh.archived && !(gh as GhRepo & { contributed?: number }).contributed ? await failingRuns(client, full) : [];
 
   // Deployments from every source we have, most authoritative first.
   const fromMeta: DetectedDeployment[] = meta.deployments.map((d) => ({
@@ -296,6 +299,7 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
     summarySource,
     deployments,
     ...(jobs.length ? { jobs } : {}),
+    ...(ci.length ? { ci } : {}),
     daysSincePush,
     stale,
     showcase,

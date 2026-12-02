@@ -56,8 +56,8 @@ export class GitHubClient {
   }
 
   /** GET JSON. Returns null on 404 (and on 403/409 for things like empty repos). */
-  async get<T>(path: string): Promise<T | null> {
-    const res = await this.raw(path);
+  async get<T>(path: string, accept?: string): Promise<T | null> {
+    const res = await this.raw(path, accept);
     if (res.status === 404 || res.status === 409) return null;
     if (!res.ok) throw new GitHubError(`GET ${path} → ${res.status} ${await res.text()}`, res.status);
     return (await res.json()) as T;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readmeImages, readmeIntro, scheduledJobs } from "../src/detect.js";
+import { checkHealth } from "../src/health.js";
+import { latestFailures, mergeTraffic } from "../src/pulse.js";
 import { draftFor, exampleDetail, isZh, kindOf, personalSite, screenshotsOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
@@ -296,5 +298,30 @@ describe("scheduledJobs", () => {
       { file: "update.yml", name: "Auto update & deploy", cron: ["23 * * * *"] },
       { file: "two.yaml", name: "two.yaml", cron: ["0 */6 * * *", "15 4 * * 1"] },
     ]);
+  });
+});
+
+describe("pulse", () => {
+  const now = Date.parse("2026-12-03T00:00:00Z");
+  const run = (id: number, at: string, conclusion: string | null, status = "completed") => ({ workflow_id: id, name: `wf${id}`, html_url: `u${id}`, created_at: at, event: "schedule", status, conclusion });
+  it("flags a workflow only when its newest completed run failed recently", () => {
+    const out = latestFailures([
+      run(1, "2026-12-01T16:00:00Z", "failure"), run(1, "2026-12-02T09:00:00Z", "success"), // fixed since
+      run(2, "2026-12-02T10:00:00Z", "failure"), run(2, "2026-12-02T11:00:00Z", null, "in_progress"), // still broken
+      run(3, "2026-09-01T00:00:00Z", "failure"), // too old
+    ], now);
+    expect(out.map((f) => f.name)).toEqual(["wf2"]);
+  });
+  it("merges traffic days, newer numbers win, old days drop", () => {
+    const old = { "me/a": { d: { "2025-01-01": [1, 1] as [number, number], "2026-11-20": [3, 2] as [number, number] } } };
+    const fresh = { "me/a": { d: { "2026-11-20": [5, 3] as [number, number], "2026-12-02": [2, 1] as [number, number] }, t: [7, 4] as [number, number] } };
+    const m = mergeTraffic(old, fresh, new Date(now));
+    expect(m["me/a"]!.d).toEqual({ "2026-11-20": [5, 3], "2026-12-02": [2, 1] });
+    expect(m["me/a"]!.t).toEqual([7, 4]);
+  });
+  it("adds a ci-failing issue", () => {
+    const r = rec("x", { ci: [{ name: "Deploy", url: "u", at: "2026-12-01T16:00:00Z", event: "schedule" }] });
+    const issues = checkHealth(r, "zh-TW");
+    expect(issues.find((i) => i.id === "ci-failing")?.message).toBe("workflow「Deploy」最近一次執行失敗（12/1，排程）");
   });
 });

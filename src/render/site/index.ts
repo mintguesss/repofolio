@@ -7,7 +7,7 @@ import { clientMain } from "./client.js";
 import { ICONS } from "./icons.js";
 import { siteStrings, type SiteStrings } from "./strings.js";
 import { PRESET_COLORS, SIMPLE_ACCENT, siteCss } from "./styles.js";
-import { homeStats, liveSection, STATUS_COLORS, statsKpis, timelineSection } from "./widgets.js";
+import { homeStats, liveSection, pulseSection, STATUS_COLORS, statsKpis, timelineSection } from "./widgets.js";
 import { groupBar, groupTitle, projectGroups } from "./groups.js";
 import { postsSection, promoClientConfig, rivalsSection, settingsSection, siteSection, tokenBox, type AdminExtras } from "./promo.js";
 import { personalKit } from "../../personal-kit.js";
@@ -158,6 +158,7 @@ ${extras?.dispatch ? `<div class="adm-tools reveal"><span>${esc(s.adminx.updated
 ${tokenBox(extras?.dispatch, s)}
 <div class="stat-grid kpi6">${kpi(A.repos, ps.length)}${kpi(A.private, count((p) => p.private))}${kpi(A.hidden, count((p) => !p.admin!.shown))}${kpi(A.errors, errors, errors > 0)}${kpi(A.warns, lv("warn"))}${kpi(A.down, down, down > 0)}</div>
 ${adminOverview(d, s, extras)}
+${pulseSection(d, s, extras?.pulse)}
 <h3 class="sub-h">${esc(A.issues)}</h3><ol class="adm-list">${rows}</ol>${ok ? `<p class="adm-ok">✓ ${ok} · ${esc(A.allGood)}</p>` : ""}
 </section>`;
 }

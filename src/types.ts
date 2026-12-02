@@ -64,6 +64,8 @@ export interface RepoRecord {
   deployments: DetectedDeployment[];
   /** Workflows with a schedule that can also be started by hand (the admin page's "run now"). */
   jobs?: { file: string; name: string; cron: string[] }[];
+  /** Workflows whose latest completed run (last 30 days) failed. */
+  ci?: { name: string; url: string; at: string; event: string }[];
   daysSincePush: number;
   stale: boolean;
   /** Owner's commits per week for the last 52 weeks (oldest first), from /stats/participation. */

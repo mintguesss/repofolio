@@ -801,6 +801,7 @@ export function clientMain(): void {
     "no-readme": (r, b) => `https://github.com/${r}/new/${b}?filename=README.md`,
     "readme-short": (r, b) => `https://github.com/${r}/edit/${b}/README.md`,
     "meta-invalid": (r, b) => `https://github.com/${r}/edit/${b}/.project.yml`,
+    "ci-failing": (r) => `https://github.com/${r}/actions?query=is%3Afailure`,
   };
   function fixButtons(p, id) {
     const a = p.admin;
@@ -1397,7 +1398,9 @@ export function clientMain(): void {
         const run = ((await ghGet(`https://api.github.com/repos/${d.jbRepo}/actions/workflows/${encodeURIComponent(d.jbFile)}/runs?per_page=1`)).workflow_runs || [])[0];
         if (!run) { out.textContent = LV.lastNone; return; }
         const at = run.run_started_at || run.created_at, ev = (LV.ev && LV.ev[run.event]) || run.event;
-        out.textContent = LV.last.replace("{t}", ago(at)) + " · " + ev;
+        const failed = ["failure", "timed_out", "startup_failure"].includes(run.conclusion);
+        out.textContent = LV.last.replace("{t}", ago(at)) + " · " + ev + (failed ? " · " + LV.runFailed : "");
+        row.classList.toggle("bad", failed);
         out.title = new Date(at).toLocaleString();
         // Late: nothing for more than twice the schedule (and at least an hour over it).
         const h = Number(d.jbEvery) || 0, age = (Date.now() - Date.parse(at)) / 3600000;

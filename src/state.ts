@@ -134,6 +134,8 @@ export interface State {
   intros: Record<string, Intro>;
   /** Claude usage and cost per month (last 12). */
   usage: UsageMonth[];
+  /** Daily traffic per repo (owner/name), kept ~13 months; only when the state is encrypted or the hub is private. */
+  traffic?: Record<string, import("./pulse.js").RepoTraffic>;
   /** Personal website: repos the owner chose not to add (owner/name). */
   site?: {
     dismissed: string[];

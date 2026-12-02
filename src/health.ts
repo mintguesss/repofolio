@@ -39,6 +39,13 @@ export function checkHealth(r: HealthInput, lang: Lang = "en"): HealthIssue[] {
     }
   }
 
+  for (const f of r.ci ?? []) {
+    if (profile) break;
+    const day = `${Number(f.at.slice(5, 7))}/${Number(f.at.slice(8, 10))}`;
+    const ev: Record<string, [string, string]> = { schedule: ["scheduled", "排程"], push: ["push", "push"], workflow_dispatch: ["by hand", "手動"] };
+    const [en, tw] = ev[f.event] ?? [f.event, f.event];
+    add("ci-failing", "warn", `Workflow "${f.name}" failed on its latest run (${day}, ${en})`, `workflow「${f.name}」最近一次執行失敗（${day}，${tw}）`);
+  }
   if (r.stale && !profile) add("stale", "warn", `No pushes for ${r.daysSincePush} days: keep going, mark done, or archive?`, `${r.daysSincePush} 天沒有更新，要繼續、標記完成，還是封存？`);
   if (!r.hasMetaFile && !profile) add("no-meta", "info", "No .project.yml (run `repofolio init`)", "沒有 .project.yml（用 `repofolio init` 產生）");
   for (const p of r.metaProblems) add("meta-invalid", "warn", `.project.yml problem: ${p}`, `.project.yml 格式問題：${p}`);

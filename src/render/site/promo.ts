@@ -24,6 +24,8 @@ export interface AdminExtras {
   /** The workflow the admin page can trigger (approvals, "update now"). */
   dispatch?: Dispatch;
   competitors?: { enabled: boolean; reports: Record<string, CompetitorReport> };
+  /** Traffic history, new stars and forks (admin overview). */
+  pulse?: import("../../pulse.js").Pulse;
   /** Personal website: what's on it and what could be added. */
   site?: SiteExtras;
 }

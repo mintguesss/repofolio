@@ -1,7 +1,7 @@
 /** Minimal GitHub REST client: token auth, pagination, 404-as-null, basic retry. */
 
 export class GitHubError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly headers?: Headers) {
     super(message);
   }
 }
@@ -59,7 +59,7 @@ export class GitHubClient {
   async get<T>(path: string, accept?: string): Promise<T | null> {
     const res = await this.raw(path, accept);
     if (res.status === 404 || res.status === 409) return null;
-    if (!res.ok) throw new GitHubError(`GET ${path} → ${res.status} ${await res.text()}`, res.status);
+    if (!res.ok) throw new GitHubError(`GET ${path} → ${res.status} ${await res.text()}`, res.status, res.headers);
     return (await res.json()) as T;
   }
 

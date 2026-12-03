@@ -70,6 +70,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const traffic: Record<string, RepoTraffic> = {};
   const events: PulseEvent[] = [];
   let refused = 0;
+  let why = "";
   await pool(mine, 4, async (r) => {
     const full = r.fullName;
     {
@@ -82,7 +83,16 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
           ...(refs?.length ? { refs: refs.slice(0, 10).map((x) => [x.referrer, x.count, x.uniques] as [string, number, number]) } : {}),
         };
       } catch (e) {
-        if (e instanceof GitHubError && e.status === 403) refused++;
+        if (e instanceof GitHubError && e.status === 403) {
+          refused++;
+          // Which token and which permission: lets the owner find the right token in their settings.
+          if (!why) {
+            const msg = /"message"s*:s*"([^"]{1,120})"/.exec(e.message)?.[1];
+            const need = e.headers?.get("x-accepted-github-permissions");
+            const exp = e.headers?.get("github-authentication-token-expiration");
+            why = [msg && `GitHub: ${msg}`, need && `needs ${need}`, exp && `this token expires ${exp}`].filter(Boolean).join("; ");
+          }
+        }
       }
     }
     if (r.stars > 0) {
@@ -101,7 +111,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   });
   // Some repos refused (a token limited to a few repos) is fine; none readable means the permission is missing.
   const denied = refused > 0 && !Object.keys(traffic).length;
-  if (denied) opts.log?.("::notice::traffic: the token can't read traffic; give it Administration: Read-only (fine-grained) to see views and referrers in the admin page");
+  if (denied) opts.log?.(`::notice::traffic: the token can't read traffic${why ? ` (${why})` : ""}; give it Administration: Read-only (fine-grained) to see views and referrers in the admin page`);
   const seen = new Set<string>();
   // Your own stars and forks (on your repos or your organisations') don't count.
   const self = new Set((opts.self ?? []).map((x) => x.toLowerCase()));

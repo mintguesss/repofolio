@@ -33,16 +33,36 @@ export interface RepoTraffic {
   t?: [number, number];
   /** Top referrers over the last 14 days: [site, views, unique visitors]. */
   refs?: [string, number, number][];
+  /** Stars and forks counted on each run, by date: who starred needs more than read access, the count doesn't. */
+  s?: Record<string, [number, number]>;
 }
-export interface PulseEvent { at: string; repo: string; user: string; kind: "star" | "fork" }
+/** `user` is empty and `n` set when the event comes from the daily counts (the token can't list who). */
+export interface PulseEvent { at: string; repo: string; user: string; kind: "star" | "fork"; n?: number }
 export interface Pulse {
   traffic: Record<string, RepoTraffic>;
   events: PulseEvent[];
   /** The token can't read traffic (fine-grained tokens need Administration: Read-only). */
   denied?: boolean;
+  /** Repos whose star or fork list was refused: their activity comes from the daily counts instead. */
+  blind?: string[];
 }
 
 const KEEP_DAYS = 400;
+
+/** Events from the daily star/fork counts of repos whose lists were refused: one per day and kind that went up. */
+export function countEvents(traffic: Record<string, RepoTraffic>, repos: string[]): PulseEvent[] {
+  const out: PulseEvent[] = [];
+  for (const repo of repos) {
+    const days = Object.entries(traffic[repo]?.s ?? {}).sort(([a], [b]) => a.localeCompare(b));
+    for (let i = 1; i < days.length; i++) {
+      const [day, [st, fk]] = days[i]!, [, [pst, pfk]] = days[i - 1]!;
+      const at = `${day}T12:00:00Z`;
+      if (st > pst) out.push({ at, repo, user: "", kind: "star", n: st - pst });
+      if (fk > pfk) out.push({ at, repo, user: "", kind: "fork", n: fk - pfk });
+    }
+  }
+  return out;
+}
 
 /** Merge freshly fetched days into the stored history (newer numbers win) and drop days older than ~13 months. */
 export function mergeTraffic(old: Record<string, RepoTraffic> | undefined, fresh: Record<string, RepoTraffic>, now = new Date()): Record<string, RepoTraffic> {
@@ -52,7 +72,9 @@ export function mergeTraffic(old: Record<string, RepoTraffic> | undefined, fresh
     const o = old?.[k], f = fresh[k];
     const d = Object.fromEntries(Object.entries({ ...(o?.d ?? {}), ...(f?.d ?? {}) }).filter(([day]) => day >= cut).sort(([a], [b]) => a.localeCompare(b)));
     const t = f?.t ?? o?.t, refs = f?.refs ?? o?.refs;
-    if (Object.keys(d).length || t) out[k] = { d, ...(t ? { t } : {}), ...(refs?.length ? { refs } : {}) };
+    const s = Object.fromEntries(Object.entries({ ...(o?.s ?? {}), ...(f?.s ?? {}) }).filter(([day]) => day >= cut).sort(([a], [b]) => a.localeCompare(b)));
+    const hasS = Object.keys(s).length > 0;
+    if (Object.keys(d).length || t || hasS) out[k] = { d, ...(t ? { t } : {}), ...(refs?.length ? { refs } : {}), ...(hasS ? { s } : {}) };
   }
   return out;
 }
@@ -87,10 +109,13 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const anon = new GitHubClient({ userAgent: "repofolio" });
   const list = async <T>(r: RepoRecord, path: string, accept?: string): Promise<T | null> => {
     try { return await client.get<T>(path, accept); } catch (e) {
+      blind.add(r.fullName);
       if (!r.private && e instanceof GitHubError && e.status === 403) { try { return await anon.get<T>(path, accept); } catch (a) { const k = `anon ${a instanceof GitHubError ? a.status : "network"}`; failed[k] = (failed[k] ?? 0) + 1; } }
       return miss(e);
     }
   };
+  const today = now.toISOString().slice(0, 10);
+  const blind = new Set<string>();
   await pool(mine, 4, async (r) => {
     const full = r.fullName;
     {
@@ -139,5 +164,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   uniq.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const fails = Object.entries(failed).map(([k, n]) => `${k}×${n}`).join(", ");
   opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; star/fork lists failed: ${fails}${failMsg ? ` (GitHub: ${failMsg})` : ""}` : ""}`);
-  return { traffic, events: uniq.slice(0, 80), ...(denied ? { denied } : {}) };
+  // Today's counts for every repo: new stars show up as day-to-day differences even when the lists are refused.
+  for (const r of mine) traffic[r.fullName] = { ...(traffic[r.fullName] ?? { d: {} }), s: { [today]: [r.stars, r.forks] } };
+  return { traffic, events: uniq.slice(0, 80), ...(denied ? { denied } : {}), ...(blind.size ? { blind: [...blind] } : {}) };
 }

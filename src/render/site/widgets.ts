@@ -1,6 +1,7 @@
 import { esc, type PublicProject, type ShowcaseData } from "../public.js";
 import { langColor } from "../colors.js";
 import type { SiteStrings } from "./strings.js";
+import { countEvents } from "../../pulse.js";
 
 export const STATUS_COLORS: Record<string, string> = {
   active: "#22c55e", wip: "#3b82f6", maintenance: "#eab308", paused: "#f97316", done: "#a855f7", idea: "#06b6d4", archived: "#6b7280",
@@ -263,12 +264,17 @@ export function pulseSection(d: ShowcaseData, s: SiteStrings, pulse: import("../
     const topRefs = [...refs.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, 7);
     cards.push(card(X.referrers, `<p class="ov-meta">${esc(X.refsNote)}</p>` + (topRefs.length ? `<ul class="ov-list">${topRefs.map(([site, [c, u]]) => `<li><span class="linklike">${esc(site)}</span><b>${c} ${esc(X.viewsUnit)} · ${u} ${esc(X.visitorsUnit)}</b></li>`).join("")}</ul>` : `<p class="ov-meta">${esc(X.noRefs)}</p>`)));
   }
-  const ev = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 30 * 86_400_000);
-  const week = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 7 * 86_400_000);
-  const ws = week.filter((e) => e.kind === "star").length, wf = week.length - ws;
+  // Repos whose lists were refused: their stars and forks come from the day-to-day counts (no names).
+  const blind = new Set(pulse.blind ?? []);
+  const all = [...pulse.events.filter((e) => !blind.has(e.repo)), ...countEvents(pulse.traffic, [...blind])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const ev = all.filter((e) => now.getTime() - Date.parse(e.at) < 30 * 86_400_000);
+  const week = all.filter((e) => now.getTime() - Date.parse(e.at) < 7 * 86_400_000);
+  const ws = week.filter((e) => e.kind === "star").reduce((n, e) => n + (e.n ?? 1), 0);
+  const wf = week.filter((e) => e.kind === "fork").reduce((n, e) => n + (e.n ?? 1), 0);
   const evList = ev.length
-    ? `<ul class="ov-list ov-ev">${ev.slice(0, 10).map((e) => `<li><span class="ev-k ${e.kind}">${e.kind === "star" ? "★" : "⑂"}</span>${name(e.repo)}<a class="ev-u" href="https://github.com/${esc(e.user)}" target="_blank" rel="noopener">${esc(e.user)}</a><b>${md(e.at)}</b></li>`).join("")}</ul>`
+    ? `<ul class="ov-list ov-ev">${ev.slice(0, 10).map((e) => `<li><span class="ev-k ${e.kind}">${e.kind === "star" ? "★" : "⑂"}</span>${name(e.repo)}${e.user ? `<a class="ev-u" href="https://github.com/${esc(e.user)}" target="_blank" rel="noopener">${esc(e.user)}</a>` : `<span class="ev-u">+${e.n ?? 1}</span>`}<b>${md(e.at)}</b></li>`).join("")}</ul>`
     : `<p class="ov-meta">${esc(X.noEvents)}</p>`;
-  cards.push(card(X.events, `<ul class="ov-nums"><li><b>+${ws}</b>${esc(X.weekStars)}</li><li><b>+${wf}</b>${esc(X.weekForks)}</li></ul>${evList}`));
+  const note = blind.size ? `<p class="ov-meta">${esc(X.countsNote)}</p>` : "";
+  cards.push(card(X.events, `<ul class="ov-nums"><li><b>+${ws}</b>${esc(X.weekStars)}</li><li><b>+${wf}</b>${esc(X.weekForks)}</li></ul>${evList}${note}`));
   return `<h3 class="sub-h">${esc(X.pulse)}</h3><div class="adm-ov">${cards.join("")}</div>`;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readmeImages, readmeIntro, scheduledJobs } from "../src/detect.js";
 import { checkHealth } from "../src/health.js";
-import { latestFailures, mergeTraffic } from "../src/pulse.js";
+import { countEvents, latestFailures, mergeTraffic } from "../src/pulse.js";
 import { draftFor, exampleDetail, isZh, kindOf, personalSite, screenshotsOf, readmeDiagram, shortTitle, siteEntries, splitFeature } from "../src/personal.js";
 import { personalKit } from "../src/personal-kit.js";
 import { templateDraft } from "../src/promote/draft.js";
@@ -318,6 +318,16 @@ describe("pulse", () => {
     const m = mergeTraffic(old, fresh, new Date(now));
     expect(m["me/a"]!.d).toEqual({ "2026-11-20": [5, 3], "2026-12-02": [2, 1] });
     expect(m["me/a"]!.t).toEqual([7, 4]);
+  });
+  it("keeps daily star counts and turns increases into events", () => {
+    const old = { "me/a": { d: {}, s: { "2026-11-30": [3, 0] as [number, number] } } };
+    const fresh = { "me/a": { d: {}, s: { "2026-12-02": [6, 1] as [number, number] } } };
+    const m = mergeTraffic(old, fresh, new Date(now));
+    expect(m["me/a"]!.s).toEqual({ "2026-11-30": [3, 0], "2026-12-02": [6, 1] });
+    expect(countEvents(m, ["me/a"])).toEqual([
+      { at: "2026-12-02T12:00:00Z", repo: "me/a", user: "", kind: "star", n: 3 },
+      { at: "2026-12-02T12:00:00Z", repo: "me/a", user: "", kind: "fork", n: 1 },
+    ]);
   });
   it("adds a ci-failing issue", () => {
     const r = rec("x", { ci: [{ name: "Deploy", url: "u", at: "2026-12-01T16:00:00Z", event: "schedule" }] });

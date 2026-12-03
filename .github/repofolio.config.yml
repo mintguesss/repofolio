@@ -17,10 +17,10 @@ site:
     layout: grid # grid | list
   featured:
     [
+      Clean-Contributors,
       ClaudeQuota,
       fraud-radar,
       minglu_kneopi,
-      Clean-Contributors,
       aidit,
       NightMarket
     ]

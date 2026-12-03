@@ -37,6 +37,7 @@ site:
     roles: []           # typing animation, e.g. [Full-stack developer, ML tinkerer]
   # sections: [hero, featured, projects, stats, timeline]
   customizer: true      # let visitors open the ⚙ panel
+  # ogImage: https://raw.githubusercontent.com/you/you/main/og.png  # share preview (1200x630); defaults to your avatar
   theme:
     mode: simple        # simple (clean, light/dark follows the system) | tech (neon presets + effects)
     # scheme: auto      # simple mode: auto | light | dark

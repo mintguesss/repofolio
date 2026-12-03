@@ -170,6 +170,8 @@ export const SiteSchema = z.object({
   customizer: z.boolean().default(true),
   /** Canonical URL of the published site (for og:url and the profile "All projects" link). */
   url: z.string().url().optional(),
+  /** Share preview image (og:image) for LinkedIn, Threads, Slack…: a 1200x630 PNG or JPEG. Defaults to your avatar. */
+  ogImage: z.string().url().optional(),
   /** Featured projects in order (name or owner/name), picked in the admin page. Empty = `featured: true` in .project.yml, else the most starred. */
   featured: z.array(z.string()).max(12).default([]),
 });

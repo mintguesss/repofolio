@@ -81,6 +81,7 @@ site:
   sections: [hero, featured, projects, stats, timeline]   # order + which to show; add status for a deployment table
   singlePage: false        # true = everything on one long page
   customizer: true         # show the ⚙ panel to visitors
+  ogImage: https://…/og.png   # share preview on LinkedIn, Threads, Slack (1200x630); defaults to your avatar
   theme:
     mode: simple           # simple | tech
     scheme: auto           # simple mode: auto | light | dark

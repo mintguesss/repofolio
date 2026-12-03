@@ -532,9 +532,9 @@ export function renderSite(inv: Inventory, config: Config, opts: { admin?: boole
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-${d.profile?.avatarUrl ? `<meta property="og:image" content="${esc(d.profile.avatarUrl)}">` : ""}
+${config.site.ogImage ? `<meta property="og:image" content="${esc(config.site.ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:image" content="${esc(config.site.ogImage)}">` : d.profile?.avatarUrl ? `<meta property="og:image" content="${esc(d.profile.avatarUrl)}">` : ""}
 ${config.site.url ? `<meta property="og:url" content="${esc(config.site.url)}"><link rel="canonical" href="${esc(config.site.url)}">` : ""}
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="${config.site.ogImage ? "summary_large_image" : "summary"}">
 <meta name="generator" content="repofolio">${admin ? `<meta name="robots" content="noindex,nofollow">` : ""}
 ${avatar ? `<link rel="icon" href="${esc(avatar)}">` : ""}
 ${fonts}

@@ -13,6 +13,8 @@ export interface PlatformInfo {
   limit: number;
   /** Secrets needed to publish through the API. Empty = never automatic. */
   env: string[];
+  /** Another set of secrets that also publishes automatically (LinkedIn through a Make / Zapier webhook). */
+  alt?: string[];
   /** Long-form article (title + markdown body). */
   article?: boolean;
   /** Share / compose page that takes the text or link in the URL. */
@@ -22,7 +24,7 @@ export interface PlatformInfo {
 const q = encodeURIComponent;
 
 export const PLATFORM_INFO: Record<Platform, PlatformInfo> = {
-  linkedin: { id: "linkedin", label: "LinkedIn", limit: 3000, env: ["LINKEDIN_TOKEN"], share: (_t, u) => `https://www.linkedin.com/sharing/share-offsite/?url=${q(u)}` },
+  linkedin: { id: "linkedin", label: "LinkedIn", limit: 3000, env: ["LINKEDIN_TOKEN"], alt: ["LINKEDIN_WEBHOOK"], share: (_t, u) => `https://www.linkedin.com/sharing/share-offsite/?url=${q(u)}` },
   bluesky: { id: "bluesky", label: "Bluesky", limit: 300, env: ["BLUESKY_HANDLE", "BLUESKY_APP_PASSWORD"], share: (t) => `https://bsky.app/intent/compose?text=${q(t)}` },
   mastodon: { id: "mastodon", label: "Mastodon", limit: 500, env: ["MASTODON_URL", "MASTODON_TOKEN"], share: (t) => `https://mastodonshare.com/?text=${q(t)}` },
   threads: { id: "threads", label: "Threads", limit: 500, env: ["THREADS_TOKEN"], share: (t) => `https://www.threads.net/intent/post?text=${q(t)}` },
@@ -41,7 +43,10 @@ export const TITLE_ONLY = new Set<Platform>(["hn", "reddit"]);
 
 export type Env = Record<string, string | undefined>;
 
-export const hasCreds = (p: Platform, env: Env) => PLATFORM_INFO[p].env.length > 0 && PLATFORM_INFO[p].env.every((k) => !!env[k]);
+const allSet = (keys: string[] | undefined, env: Env) => !!keys && keys.length > 0 && keys.every((k) => !!env[k]);
+export const hasCreds = (p: Platform, env: Env) => allSet(PLATFORM_INFO[p].env, env) || allSet(PLATFORM_INFO[p].alt, env);
+/** LinkedIn without its own developer app: posts go to a webhook (Make, Zapier, n8n) that posts as you. */
+const linkedinHook = (env: Env) => !env.LINKEDIN_TOKEN && !!env.LINKEDIN_WEBHOOK;
 
 /** Length as the platform counts it. */
 export function postLength(p: Platform, text: string): number {
@@ -91,7 +96,7 @@ export async function checkConnections(platforms: Platform[], env: Env, f: Fetch
     if (!hasCreds(p, env)) { out.push({ platform: p, mode: "manual" }); continue; }
     try {
       let account: string | undefined;
-      if (p === "linkedin") account = (await linkedinMe(env, f)).name;
+      if (p === "linkedin") account = linkedinHook(env) ? "webhook" : (await linkedinMe(env, f)).name;
       else if (p === "bluesky") account = "@" + (await blueskySession(env, f)).handle;
       else if (p === "mastodon") account = "@" + (await json<{ acct: string }>(await f(`${env.MASTODON_URL!.replace(/\/$/, "")}/api/v1/accounts/verify_credentials`, { headers: { Authorization: `Bearer ${env.MASTODON_TOKEN}` } }), "Mastodon")).acct;
       else if (p === "devto") account = "@" + (await json<{ username: string }>(await f("https://dev.to/api/users/me", { headers: { "api-key": env.DEVTO_API_KEY!, Accept: "application/vnd.forem.api-v1+json" } }), "DEV")).username;
@@ -141,6 +146,12 @@ export async function publishTo(p: Platform, draft: DraftText, ev: PostEvent, en
   const text = draft.text;
   switch (p) {
     case "linkedin": {
+      if (linkedinHook(env)) {
+        // The webhook's scenario posts `text` to the profile; the other fields are there for an image or link card.
+        const res = await f(env.LINKEDIN_WEBHOOK!, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, url: ev.url, title: ev.title, summary: String(ev.facts.summary ?? ""), image: ev.image ?? "", key: ev.key }) });
+        if (!res.ok) throw new Error(`LinkedIn webhook: ${res.status} ${(await res.text()).slice(0, 300)}`);
+        return {};
+      }
       const me = await linkedinMe(env, f);
       const headers = { Authorization: `Bearer ${env.LINKEDIN_TOKEN}`, "Content-Type": "application/json", "LinkedIn-Version": LINKEDIN_VERSION(env), "X-Restli-Protocol-Version": "2.0.0" };
       const body = (withArticle: boolean) => JSON.stringify({

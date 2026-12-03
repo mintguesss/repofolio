@@ -88,7 +88,7 @@ Secrets go in **Settings → Secrets and variables → Actions** under these nam
 
 | Platform | Auto | Secrets | Where to get them |
 |---|---|---|---|
-| LinkedIn | ✓ | `LINKEDIN_TOKEN` | See below |
+| LinkedIn | ✓ | `LINKEDIN_TOKEN` or `LINKEDIN_WEBHOOK` | See below |
 | Bluesky | ✓ | `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | Bluesky → Settings → Privacy and security → App passwords → Add. Handle like `you.bsky.social` |
 | Threads | ✓ | `THREADS_TOKEN` | See below |
 | DEV (dev.to) | ✓ | `DEVTO_API_KEY` | dev.to → Settings → Extensions → DEV Community API Keys → Generate |
@@ -109,6 +109,15 @@ Secrets go in **Settings → Secrets and variables → Actions** under these nam
 4. Save it as the secret `LINKEDIN_TOKEN`.
 
 Tokens expire after 60 days and self-serve apps get no refresh token. When it expires, LinkedIn turns red ("error") in the admin page; repeat steps 3–4.
+
+**Without a developer app (webhook).** LinkedIn won't let new or small accounts create a Page ("not enough connections"), and without a Page there is no app. Post through [Make](https://www.make.com) (free plan) instead; Make's own LinkedIn connection posts as you:
+
+1. In Make, create a scenario. First module: **Webhooks → Custom webhook**, add a webhook and copy its URL.
+2. Second module: **LinkedIn → Create a User Text Post**. Connect your LinkedIn account, set **Content** to the webhook's `text` field and visibility to public.
+3. Set the schedule to **Immediately as data arrives** and switch the scenario on.
+4. Save the webhook URL as the secret `LINKEDIN_WEBHOOK`.
+
+repofolio posts JSON `{ text, url, title, summary, image, key }` to the URL. `text` already ends with the link; `image` is the project's cover, for a **Create a User Image Post** module if you want a picture. When both secrets are set, `LINKEDIN_TOKEN` wins.
 
 ### Threads
 

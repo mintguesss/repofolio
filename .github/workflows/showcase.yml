@@ -40,7 +40,7 @@ jobs:
       # This repo is public, so its logs are too: repofolio masks private repo names, the public
       # pages never include private repos, and the admin page + state branch are encrypted with the password.
       - id: repofolio
-        uses: mintguesss/repofolio@v0.16.28
+        uses: mintguesss/repofolio@v0.16.29
         with:
           token: ${{ secrets.REPOFOLIO_TOKEN || github.token }}
           config: .github/repofolio.config.yml
@@ -50,6 +50,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           # Platforms: set the ones you use; the rest stay copy / share-link only.
           LINKEDIN_TOKEN: ${{ secrets.LINKEDIN_TOKEN }}
+          LINKEDIN_WEBHOOK: ${{ secrets.LINKEDIN_WEBHOOK }}
           BLUESKY_HANDLE: ${{ secrets.BLUESKY_HANDLE }}
           BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
           THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}

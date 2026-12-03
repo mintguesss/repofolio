@@ -213,7 +213,7 @@ ${select("language", config.language, T.language, [["zh-TW", "繁體中文"], ["
   const keys = PLATFORMS.filter((p) => PLATFORM_INFO[p].env.length).map((p) => {
     const c = conn[p];
     const state = c?.mode === "auto" ? `<b class="ok">✓ ${esc(c.account ?? T.connected)}</b>` : c?.mode === "error" ? `<b class="bad" title="${esc(c.error ?? "")}">✕ ${esc(T.error)}</b>` : `<b>—</b>`;
-    return `<li><span>${esc(PLATFORM_INFO[p].label)}</span><code>${PLATFORM_INFO[p].env.join(" + ")}</code>${state}</li>`;
+    return `<li><span>${esc(PLATFORM_INFO[p].label)}</span><code>${[PLATFORM_INFO[p].env, PLATFORM_INFO[p].alt].filter(Boolean).map((k) => k!.join(" + ")).join(" | ")}</code>${state}</li>`;
   }).join("");
   const keysCard = `<div class="st-card reveal"><h4>${esc(T.platformKeys)}</h4><p class="st-hint">${esc(T.platformHint)}</p><ul class="st-keys">${keys}</ul>${secretsUrl ? `<a class="btn ghost sm" href="${esc(secretsUrl)}" target="_blank" rel="noopener">${esc(T.openSecrets)} ↗</a>` : ""}</div>`;
   return `<section id="settings" class="sec">${head}

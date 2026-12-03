@@ -261,7 +261,7 @@ export function pulseSection(d: ShowcaseData, s: SiteStrings, pulse: import("../
     const refs = new Map<string, [number, number]>();
     for (const [, t] of T) for (const [site, c, u] of t.refs ?? []) { const o = refs.get(site) ?? [0, 0]; refs.set(site, [o[0] + c, o[1] + u]); }
     const topRefs = [...refs.entries()].sort((a, b) => b[1][0] - a[1][0]).slice(0, 7);
-    cards.push(card(X.referrers, topRefs.length ? `<ul class="ov-list">${topRefs.map(([site, [c, u]]) => `<li><span class="linklike">${esc(site)}</span><b>${c} ${esc(X.viewsUnit)} · ${u} ${esc(X.visitorsUnit)}</b></li>`).join("")}</ul>` : `<p class="ov-meta">${esc(X.noRefs)}</p>`));
+    cards.push(card(X.referrers, `<p class="ov-meta">${esc(X.refsNote)}</p>` + (topRefs.length ? `<ul class="ov-list">${topRefs.map(([site, [c, u]]) => `<li><span class="linklike">${esc(site)}</span><b>${c} ${esc(X.viewsUnit)} · ${u} ${esc(X.visitorsUnit)}</b></li>`).join("")}</ul>` : `<p class="ov-meta">${esc(X.noRefs)}</p>`)));
   }
   const ev = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 30 * 86_400_000);
   const week = pulse.events.filter((e) => now.getTime() - Date.parse(e.at) < 7 * 86_400_000);

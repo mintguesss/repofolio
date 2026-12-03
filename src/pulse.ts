@@ -71,6 +71,9 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const events: PulseEvent[] = [];
   let refused = 0;
   let why = "";
+  // Star and fork lists that failed, by HTTP status, so a token problem shows up in the log.
+  const failed: Record<string, number> = {};
+  const miss = (e: unknown) => { const k = e instanceof GitHubError ? String(e.status) : "network"; failed[k] = (failed[k] ?? 0) + 1; return null; };
   await pool(mine, 4, async (r) => {
     const full = r.fullName;
     {
@@ -100,12 +103,12 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
       const last = Math.ceil(r.stars / 100);
       const pages = last > 1 ? [last - 1, last] : [1];
       for (const page of pages) {
-        const list = await client.get<GhStar[]>(`/repos/${full}/stargazers?per_page=100&page=${page}`, "application/vnd.github.star+json").catch(() => null);
+        const list = await client.get<GhStar[]>(`/repos/${full}/stargazers?per_page=100&page=${page}`, "application/vnd.github.star+json").catch(miss);
         for (const s of list ?? []) if (s.user && Date.parse(s.starred_at) >= since) events.push({ at: s.starred_at, repo: full, user: s.user.login, kind: "star" });
       }
     }
     if (r.forks > 0) {
-      const list = await client.get<GhFork[]>(`/repos/${full}/forks?sort=newest&per_page=30`).catch(() => null);
+      const list = await client.get<GhFork[]>(`/repos/${full}/forks?sort=newest&per_page=30`).catch(miss);
       for (const f of list ?? []) if (Date.parse(f.created_at) >= since) events.push({ at: f.created_at, repo: full, user: f.owner.login, kind: "fork" });
     }
   });
@@ -117,5 +120,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const self = new Set((opts.self ?? []).map((x) => x.toLowerCase()));
   const uniq = events.filter((e) => !self.has(e.user.toLowerCase()) && e.user.toLowerCase() !== e.repo.split("/")[0]!.toLowerCase()).filter((e) => { const k = `${e.kind}:${e.repo}:${e.user}`; return !seen.has(k) && !!seen.add(k); });
   uniq.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const fails = Object.entries(failed).map(([k, n]) => `${k}×${n}`).join(", ");
+  opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; star/fork lists failed: ${fails}` : ""}`);
   return { traffic, events: uniq.slice(0, 80), ...(denied ? { denied } : {}) };
 }

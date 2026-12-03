@@ -104,7 +104,7 @@ export function detectEvents(inv: Inventory, config: Config, state: State, now =
       key: "intro",
       title: inv.profile?.name ?? owner,
       url: portfolio,
-      image: inv.profile?.avatarUrl,
+      image: config.site.ogImage ?? inv.profile?.avatarUrl,
       facts: {
         projects: repos.length,
         live: repos.filter(isLive).length,
@@ -132,7 +132,7 @@ export function detectEvents(inv: Inventory, config: Config, state: State, now =
           key: `weekly:${week}`,
           title: week,
           url: portfolio,
-          image: inv.profile?.avatarUrl,
+          image: config.site.ogImage ?? inv.profile?.avatarUrl,
           facts: {
             week,
             commits: shipped.reduce((n, x) => n + x.commits, 0),

@@ -117,7 +117,16 @@ describe("showcase post style", () => {
     const t = templateDraft(ev, "linkedin", "zh-TW", [], "showcase").text;
     expect(t.split("\n")[0]).toBe("ClaudeQuota：Windows 系統匣的 Claude 用量監看工具。");
     expect(t).not.toMatch(/\p{Extended_Pictographic}|！|!|聊聊|團隊/u);
-    expect(t).toContain("技術：Python / pystray");
+    // Sentences, not label lines; the stack goes into a sentence.
+    expect(t).toContain("它可以顯示 5 小時與每週用量，也可以只取官方數值。");
+    expect(t).toContain("用 Python、pystray 寫的。");
+    expect(t).not.toContain("技術：");
+    // Elsewhere showcase keeps the compact form.
+    expect(templateDraft(ev, "threads", "zh-TW", [], "showcase").text).toContain("技術：Python");
+  });
+  it("leaves an English summary out of a Chinese LinkedIn template", () => {
+    const en = { kind: "spotlight", title: "Q", url: "https://x.dev", facts: { name: "Q", summary: "Windows tray app for usage limits", stack: ["Python"] } } as never;
+    expect(templateDraft(en, "linkedin", "zh-TW", [], "showcase").text.split("\n")[0]).toBe("Q");
   });
   it("reads the old name recruiter as showcase", () => {
     expect(ConfigSchema.parse({ promote: { style: "recruiter" } }).promote.style).toBe("showcase");

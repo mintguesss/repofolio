@@ -39,7 +39,7 @@ Based on how build-in-public developers usually write, each draft can switch bet
 | Launch | What you shipped, the problem, 2–4 features, the stack, try it | New project, going live |
 | Build story | Why you built it, an obstacle or trade-off, what you learned, what is next | Milestones, retrospectives |
 | Deep dive | One technical part start to finish, with the code | Reaching engineers |
-| Showcase | One line on what it is, one or two concrete facts (behaviour, a design choice, the stack), the link. Plain, no emoji | Portfolio intro, new projects, going live |
+| Showcase | What it is and why it exists, one or two concrete facts (behaviour, a design choice, the stack in a sentence), the link. First person, plain, no emoji. On LinkedIn: opens with the problem behind it, 3–5 short paragraphs, 2–3 hashtags | Portfolio intro, new projects, going live |
 | Short update | 1–3 lines and the link | Releases, weekly digest |
 
 The default is **showcase** (`style: showcase`; the old name `recruiter` still works). `style: auto` picks per event instead (intro, spotlight, new project and live: showcase; milestones: story; releases and weekly: short). Change it in ⚙ Settings.

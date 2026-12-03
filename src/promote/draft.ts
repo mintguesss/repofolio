@@ -10,7 +10,7 @@ import { PLATFORM_INFO, TITLE_ONLY, postLength } from "./platforms.js";
 
 /** How each platform likes to be written for. Fed to Claude; the templates follow the same rules. */
 const STYLE: Record<Platform, string> = {
-  linkedin: "Professional but human, first person. 3–6 short paragraphs: what it is, the problem it solves, one concrete technical detail or lesson learned, call to action. 3–5 hashtags at the end. Max ~1300 characters.",
+  linkedin: "First person, the way an engineer tells colleagues about something they built. Open with the concrete situation or problem that made you build it (from the purpose / summary facts), in one or two plain sentences, not a slogan. Then what it does, in everyday words, with one or two specific behaviours. Then one technical decision and why (only if the facts support it). Then the link on its own line. 3–5 short paragraphs, blank lines between them, 600–1100 characters. Mention the stack inside a sentence, never as a label line (no \"Stack:\", \"技術：\"). 2–3 hashtags at the very end.",
   bluesky: "One or two punchy sentences for developers, at most 1 hashtag. Hard limit 300 characters including the link.",
   mastodon: "Friendly, open-source flavoured, 2–3 sentences, 2–3 CamelCase hashtags. Under 450 characters including the link.",
   threads: "Casual and conversational, like talking to friends, 2–4 short lines, emoji welcome but sparse. Under 450 characters including the link.",
@@ -46,7 +46,7 @@ export const STYLE_GUIDE: Record<Exclude<PostStyle, "auto">, string> = {
   launch: "LAUNCH: hook line saying what you shipped; the problem it solves and for whom; 2–4 concrete features; the stack; a call to action to try it / give feedback.",
   story: "STORY: first person, why you started it, one real obstacle or trade-off (only if it is in the facts; otherwise the hardest part implied by the scope), what you learned, what's next. Honest, no humblebrag.",
   deepdive: "DEEP DIVE: one technical aspect explained start to finish (architecture, a library choice, how a feature works), aimed at engineers, with the stack named precisely. Link to the code.",
-  showcase: "SHOWCASE, written by an engineer for other engineers. Line 1: the project name and what it is, in one plain sentence. Then one or two concrete, specific facts from the facts given: how it behaves, a design decision or constraint, the stack. Then the link. Short. No emoji and no exclamation marks, even where the platform style would allow them. No chatty openers (\"I just built\", \"最近做了一個\"), no adjectives selling it, no calls to action, nothing about jobs, hiring or being open to talk.",
+  showcase: "SHOWCASE, written by an engineer about their own work, plain and specific. Say what it is and why it exists (the problem behind it), then one or two concrete facts from the facts given: how it behaves, a design decision or constraint, the stack woven into a sentence. Then the link. First person is fine; it should read like a person, not a spec sheet. No emoji and no exclamation marks, even where the platform style would allow them. No hype openers (\"I'm excited to announce\", \"最近做了一個超酷的\"), no adjectives selling it, no calls to action, nothing about jobs, hiring or being open to talk.",
   short: "SHORT UPDATE: 1–3 lines, what changed and the link. No filler.",
 };
 
@@ -58,7 +58,7 @@ export function templateDraft(ev: PostEvent, p: Platform, lang: Lang, hashtags: 
   const name = str(f.name) || ev.title;
   const sum = str(f.summary);
   const stack = list(f.stack).slice(0, 4).join(" / ");
-  const tags = [...hashtags, ...list(f.tags)].map(tagify).filter(Boolean).slice(0, p === "linkedin" ? 5 : p === "x" || p === "bluesky" ? 1 : 3);
+  const tags = [...hashtags, ...list(f.tags)].map(tagify).filter(Boolean).slice(0, p === "x" || p === "bluesky" ? 1 : 3);
   const hash = tags.map((t) => "#" + t).join(" ");
   const u = ev.url;
 
@@ -135,6 +135,17 @@ export function templateDraft(ev: PostEvent, p: Platform, lang: Lang, hashtags: 
       feats.length ? `${zh ? "主要功能：" : "What it does:"}${NL}${featBullets}` : "",
       str(f.code) ? (zh ? `原始碼：${f.code}` : `Code: ${f.code}`) : "",
       `👉 ${u}`,
+      hash,
+    ];
+  } else if (style === "showcase" && p === "linkedin" && ev.kind !== "intro" && ev.kind !== "weekly") {
+    const same = (s: string) => !!s && (scriptOf(s) === "zh") === zh;
+    const why = [str(f.purpose), sum].find(same);
+    const facts = feats.slice(0, 2).map(clause);
+    lines = [
+      why ? (zh ? `${name}：${clause(why)}。` : `${name}: ${clause(why)}.`) : (zh ? `${name}` : name),
+      facts.length ? (zh ? `它可以${facts.join("，也可以")}。` : `It can ${facts.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", and ")}.`) : "",
+      stack ? (zh ? `用 ${list(f.stack).slice(0, 3).join("、")} 寫的。` : `Written in ${list(f.stack).slice(0, 3).join(", ")}.`) : "",
+      u,
       hash,
     ];
   } else if (style === "showcase") {

@@ -52,7 +52,7 @@ competitors:
 # Claude (optional): only used when the ANTHROPIC_API_KEY secret is set. Usage shows in the admin overview.
 llm:
   model: claude-haiku-5-5 # Haiku 5.5 ≈ $0.10 / $0.50 per million tokens in / out
-  features: {summaries: false, intros: false, drafts: false, competitors: false}
+  features: {summaries: false, intros: false, drafts: true, competitors: false}
   monthlyBudget: 1 # USD; stops calling Claude for the rest of the month when reached (0 = no cap)
 projects:
   aidit_backup:

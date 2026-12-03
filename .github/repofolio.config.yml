@@ -27,12 +27,12 @@ site:
     ]
 # Card cover per project (screenshots from the personal site). Others use the README / repo screenshots.
 images:
-  Folio-manager: https://mintguesss.github.io/personal_web/builds/folio-manager.jpg
-  nobook: https://mintguesss.github.io/personal_web/builds/nobook.png
-  personal-assistant: https://mintguesss.github.io/personal_web/builds/personal-assistant.jpg
-  PromptMiser: https://mintguesss.github.io/personal_web/builds/prompt-miser.jpg
-  Clean-Contributors: https://mintguesss.github.io/personal_web/builds/clean-contributors.png
-  ClaudeQuota: https://mintguesss.github.io/personal_web/builds/claude-quota.png
+  Folio-manager: https://mintguesss.github.io/personal_web/builds/folio-manager.webp
+  nobook: https://mintguesss.github.io/personal_web/builds/nobook.webp
+  personal-assistant: https://mintguesss.github.io/personal_web/builds/personal-assistant.webp
+  PromptMiser: https://mintguesss.github.io/personal_web/builds/prompt-miser.webp
+  Clean-Contributors: https://mintguesss.github.io/personal_web/builds/clean-contributors.webp
+  ClaudeQuota: https://mintguesss.github.io/personal_web/builds/claude-quota.webp
   TAICA_LLM: https://mintguesss.github.io/personal_web/builds/taica-llm.png
   personal_web: https://mintguesss.github.io/personal_web/builds/personal-web-site.png
   repofolio: https://raw.githubusercontent.com/mintguesss/repofolio/main/docs/screenshots/hero-tech.png

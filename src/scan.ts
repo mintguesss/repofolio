@@ -16,6 +16,8 @@ export interface ScanOptions {
   summarizer?: Summarizer;
   now?: Date;
   log?: (msg: string) => void;
+  /** Used to check that `images` overrides still exist. */
+  fetch?: typeof fetch;
   /** Called with the repo list before scanning (the Action masks private names in logs here). */
   onList?: (repos: { name: string; full_name: string; private: boolean }[]) => void;
 }
@@ -116,6 +118,16 @@ function guessProviderFromEnv(env: string) {
   return undefined;
 }
 
+/** True only when the server says the file does not exist; network trouble keeps the image. */
+async function imageGone(url: string, f: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await f(url, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(8000) });
+    return res.status === 404 || res.status === 410;
+  } catch {
+    return false;
+  }
+}
+
 export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecord> {
   const { client, config } = opts;
   const full = gh.full_name;
@@ -205,7 +217,11 @@ export async function scanRepo(gh: GhRepo, opts: ScanOptions): Promise<RepoRecor
   // Cover: config override > README image > a screenshot somewhere in the repo. Never for private repos.
   let cover: string | undefined;
   if (!gh.private) {
-    cover = config.images[gh.name] ?? config.images[full] ?? readme?.image;
+    const pinned = config.images[gh.name] ?? config.images[full];
+    // A pinned cover that is gone (renamed, converted to WebP) would show an empty card: fall back and say so.
+    if (pinned && (await imageGone(pinned, opts.fetch))) opts.log?.(`::warning::images.${gh.name}: ${pinned} is gone (404); using the README image instead. Update the config.`);
+    else cover = pinned;
+    cover ??= readme?.image;
     if (!cover && !meta.image) {
       const tree = await client.get<{ tree: { path: string; type: string }[] }>(`/repos/${full}/git/trees/${encodeURIComponent(gh.default_branch)}?recursive=1`).catch(() => null);
       cover = pickScreenshot((tree?.tree ?? []).filter((e) => e.type === "blob").map((e) => e.path), full, gh.default_branch);

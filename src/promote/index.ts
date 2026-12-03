@@ -35,6 +35,9 @@ export function parseRequests(raw: string | undefined, log: (m: string) => void 
   }
 }
 
+/** Event kinds where a newer draft replaces an older unsent one for the same repo. */
+const SUPERSEDED = new Set<Post["event"]["kind"]>(["release", "stars", "weekly"]);
+
 const postId = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 12);
 
 function statusOf(post: Post, wanted: Platform[]): Post["status"] {
@@ -142,6 +145,18 @@ export async function runPromote(opts: {
   // 3. Housekeeping: expire old drafts, keep the history bounded.
   const cutoff = now.getTime() - cfg.expireDays * 86400000;
   for (const p of state.posts) if (p.status === "pending" && Date.parse(p.createdAt) < cutoff) p.status = "expired";
+  // A newer release / milestone / weekly digest makes the older unsent one about the same repo pointless:
+  // only the latest of each waits for review.
+  const latest = new Map<string, Post>();
+  for (const p of state.posts) {
+    if (!SUPERSEDED.has(p.event.kind) || (p.status !== "pending" && p.status !== "published" && p.status !== "partial")) continue;
+    const k = `${p.event.kind}:${p.event.repo ?? ""}`;
+    const cur = latest.get(k);
+    if (!cur || Date.parse(p.createdAt) >= Date.parse(cur.createdAt)) latest.set(k, p);
+  }
+  for (const p of state.posts) {
+    if (p.status === "pending" && SUPERSEDED.has(p.event.kind) && latest.get(`${p.event.kind}:${p.event.repo ?? ""}`) !== p) { p.status = "expired"; p.decidedAt = now.toISOString(); }
+  }
   state.posts = state.posts.filter((p) => p.status !== "expired" || Date.parse(p.createdAt) > now.getTime() - 90 * 86400000).slice(-200);
   return summary;
 }

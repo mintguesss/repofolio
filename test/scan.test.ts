@@ -118,6 +118,16 @@ async function runScan() {
 }
 
 describe("scan", () => {
+  it("drops a pinned cover that is gone (404) and says so", async () => {
+    const config = ConfigSchema.parse({ urlCheck: { enabled: false }, images: { "public-app": "https://site.example/gone.png", "old-thing": "https://site.example/here.webp" } });
+    const logs: string[] = [];
+    const f = (async (u: string) => new Response("", { status: String(u).includes("gone") ? 404 : 200 })) as unknown as typeof fetch;
+    const inv = await scan({ config, client: new GitHubClient({ token: "t", fetch: fakeFetch() }), now: NOW, fetch: f, log: (m) => logs.push(m) });
+    expect(inv.repos.find((r) => r.name === "public-app")!.cover).not.toBe("https://site.example/gone.png");
+    expect(inv.repos.find((r) => r.name === "old-thing")!.cover).toBe("https://site.example/here.webp");
+    expect(logs.some((m) => m.includes("images.public-app") && m.includes("404"))).toBe(true);
+  });
+
   it("the admin page's eye toggle (projects.<name>.showcase) wins over .project.yml", async () => {
     const config = ConfigSchema.parse({ urlCheck: { enabled: false }, projects: { "public-app": { showcase: false }, "me/old-thing": { showcase: false } } });
     const inv = await scan({ config, client: new GitHubClient({ token: "t", fetch: fakeFetch() }), now: NOW });

@@ -169,6 +169,19 @@ describe("runPromote", () => {
     expect(s.posts.map((p) => p.event.kind)).toEqual(["spotlight"]);
     expect(JSON.stringify(s.posts)).not.toContain("secret");
   });
+
+  it("keeps only the latest unsent release draft per repo", async () => {
+    const c = config({ promote: { enabled: false, platforms: ["x"], llm: false } });
+    const s = emptyState(NOW);
+    const post = (id: string, kind: "release" | "stars" | "new-project", repo: string, d: number, status: "pending" | "published" = "pending") =>
+      ({ id, createdAt: days(d), event: { kind, key: id, repo, title: id, url: "https://x", facts: {} }, status, source: "template" as const, drafts: {}, results: {} });
+    s.posts.push(post("a1", "release", "me/a", 3), post("a2", "release", "me/a", 2), post("a3", "release", "me/a", 1),
+      post("b1", "release", "me/b", 2), post("c1", "release", "me/c", 3), post("c2", "release", "me/c", 1, "published"),
+      post("s1", "stars", "me/a", 2), post("n1", "new-project", "me/a", 2), post("n2", "new-project", "me/b", 1));
+    const f = (async () => new Response("", { status: 404 })) as typeof fetch;
+    await runPromote({ inv: inv([rec("a")]), config: c, state: s, env: {}, now: NOW, fetch: f, requests: [] });
+    expect(Object.fromEntries(s.posts.map((p) => [p.id, p.status]))).toEqual({ a1: "expired", a2: "expired", a3: "pending", b1: "pending", c1: "expired", c2: "published", s1: "pending", n1: "pending", n2: "pending" });
+  });
 });
 
 describe("competitors", () => {

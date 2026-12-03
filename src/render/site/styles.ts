@@ -240,7 +240,7 @@ a.si-on-i:hover i{color:var(--accent)}
 textarea.sc-in,.sc-lines{resize:vertical;line-height:1.55}
 .sc-in:focus,.sc-lines:focus{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:0;border-color:transparent}
 .sc-linesw{display:flex;flex-direction:column;gap:3px}.sc-hint{font-size:.7rem;color:var(--muted)}
-.sc-img{display:flex;gap:8px;align-items:center}.sc-img img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none}
+.sc-img{display:flex;gap:8px;align-items:center}.sc-imgc{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}.sc-picked:empty{display:none}.sc-picked{color:var(--accent)}.btn.sc-pick{flex:none;white-space:nowrap}.sc-img img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none}
 .sc-list{display:grid;gap:8px}
 .sc-item{position:relative;border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;background:color-mix(in srgb,var(--bg) 60%,transparent)}
 .sc-bar{display:flex;justify-content:flex-end;gap:4px;margin-bottom:6px}

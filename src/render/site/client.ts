@@ -1696,11 +1696,14 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
     };
     const scBtn = (txt, title, fn, cls = "") => { const b = scEl("button", "btn ghost sc-b " + cls, esc(txt)); b.type = "button"; if (title) { b.title = title; b.setAttribute("aria-label", title); } b.addEventListener("click", () => { fn(); tidy(); }); return b; };
     // One scEditor per value, by its shape. Each returns its element and a way to read the value back.
-    function scEd(v, key) {
+    // Images picked in the content forms, by the site path written into the field; uploaded with the next save.
+    const scFiles = new Map();
+    const scDir = (sec) => ({ awards: "awards", certifications: "skills", languages: "skills" })[sec] || "images";
+    function scEd(v, key, sec) {
       if (Array.isArray(v) && objList(v)) {
         const box = scEl("div", "sc-list"), items = [], tpl = v[0];
         const add = (x) => {
-          const card = scEl("div", "sc-item"), inner = scEd(x, key), bar = scEl("div", "sc-bar");
+          const card = scEl("div", "sc-item"), inner = scEd(x, key, sec), bar = scEl("div", "sc-bar");
           const it = { card, get: inner.get };
           const move = (d) => { const i = items.indexOf(it), j = i + d; if (j < 0 || j >= items.length) return; items.splice(i, 1); items.splice(j, 0, it); items.forEach((o) => box.insertBefore(o.card, addBtn)); };
           bar.append(scBtn("↑", CT.up, () => move(-1)), scBtn("↓", CT.down, () => move(1)), scBtn("✕", CT.remove, () => { items.splice(items.indexOf(it), 1); card.remove(); }, "sc-del"));
@@ -1731,7 +1734,7 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
           const add = (k, list) => {
             const row = scEl("div", "sc-drow"), name = scEl("input", "sc-in");
             name.value = k; name.placeholder = CT.category;
-            const inner = scEd(list, "");
+            const inner = scEd(list, "", sec);
             const r = { row, get: () => [name.value.trim(), inner.get()] };
             row.append(name, inner.el, scBtn("✕", CT.remove, () => { rows.splice(rows.indexOf(r), 1); row.remove(); }, "sc-del"));
             rows.push(r);
@@ -1745,8 +1748,9 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
         const grid = scEl("div", "sc-grid"), parts = [];
         for (const [k, x] of Object.entries(v)) {
           const f = x && typeof x === "object" ? scEl("div", "sc-f wide") : scEl("label", "sc-f");
-          f.append(scEl("span", "sc-l", esc(lab(k))));
-          const inner = scEd(x, k);
+          // Inside an entry, "title" is the entry's name, not the job title from the basic info.
+          f.append(scEl("span", "sc-l", esc(k === "title" ? lab("itemTitle") : lab(k))));
+          const inner = scEd(x, k, sec);
           f.append(inner.el);
           grid.append(f);
           parts.push([k, inner]);
@@ -1764,14 +1768,45 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
       inp.value = v == null ? "" : String(v);
       const get = () => (typeof v === "number" ? Number(inp.value) || 0 : inp.value);
       if (!isImg(key)) return { el: inp, get };
-      // Image paths: a small preview next to the path.
+      // Image paths: a small preview next to the path, and a button to pick a new image from this computer.
       const wrap = scEl("div", "sc-img"), img = scEl("img");
       img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
-      const show = () => { const u = absUrl(inp.value.trim()); img.hidden = !u; if (u) img.src = u; };
+      const show = () => { const p = inp.value.trim(), up = scFiles.get(p); const u = up ? up.url : absUrl(p); img.hidden = !u; if (u) img.src = u; };
       img.onerror = () => { img.hidden = true; };
       inp.addEventListener("input", show);
       show();
-      wrap.append(img, inp);
+      const file = scEl("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
+      const pickBtn = scBtn(CT.pick, CT.pick, () => file.click(), "sc-pick");
+      const note = scEl("small", "sc-hint sc-picked");
+      file.addEventListener("change", async () => {
+        const f0 = file.files && file.files[0];
+        file.value = "";
+        if (!f0) return;
+        pickBtn.disabled = true;
+        try {
+          // WebP at most 1600 px, named after the file, next to the section's other images; a free name if taken.
+          const { blob, ext } = await shrink(f0);
+          const stem = PK.fileSafe(f0.name.replace(/\.[^.]+$/, "")) || "image";
+          let rel = `${scDir(sec)}/${stem}.${ext}`;
+          for (let n = 2; n < 20; n++) {
+            const used = [...scFiles.values()].some((x) => x.rel === rel);
+            const there = used ? "x" : await gh("GET", `/repos/${SITE.repo}/contents/${enc(SITE.publicDir + "/" + rel)}?ref=${enc(SITE.branch)}`, null, true).catch(() => null);
+            if (there == null) break;
+            rel = `${scDir(sec)}/${stem}-${n}.${ext}`;
+          }
+          const path = (SITE.base || "") + "/" + rel;
+          scFiles.set(path, { rel, blob, url: URL.createObjectURL(blob) });
+          inp.value = path;
+          note.textContent = fill(CT.picked, { kb: Math.max(1, Math.round(blob.size / 1024)) });
+          show();
+          tidy();
+        } catch (err) {
+          toast(String(err.message || err));
+        } finally { pickBtn.disabled = false; }
+      });
+      const col = scEl("div", "sc-imgc");
+      col.append(inp, note);
+      wrap.append(img, col, pickBtn, file);
       return { el: wrap, get };
     }
     function drawContent() {
@@ -1790,7 +1825,7 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
         sec.append(scEl("summary", "", `<b>${esc(CT.basic)}</b>`));
         const grid = scEl("div", "sc-grid");
         for (const s of basic) {
-          const f = scEl("label", "sc-f"), inner = scEd(s.value, s.key);
+          const f = scEl("label", "sc-f"), inner = scEd(s.value, s.key, s.key);
           f.append(scEl("span", "sc-l", esc(lab(s.key))), inner.el);
           grid.append(f);
           s.get = inner.get;
@@ -1806,7 +1841,7 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
         if (!s.ok) {
           sec.append(scEl("p", "sc-raw", `${esc(CT.raw)} <a href="https://github.com/${esc(SITE.repo)}/blob/${esc(SITE.branch)}/${esc(SITE.data)}" target="_blank" rel="noopener">GitHub ↗</a>`));
         } else {
-          const inner = scEd(s.value, s.key);
+          const inner = scEd(s.value, s.key, s.key);
           sec.append(inner.el);
           s.get = inner.get;
         }
@@ -1849,10 +1884,20 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
         const values = Object.fromEntries(changed.map((s) => [s.key, s.get()]));
         const next = PK.setSections(data, values);
         const bl = await gh("POST", `/repos/${SITE.repo}/git/blobs`, { content: next, encoding: "utf-8" });
-        const t = await gh("POST", `/repos/${SITE.repo}/git/trees`, { base_tree: commit.tree.sha, tree: [{ path: SITE.data, mode: "100644", type: "blob", sha: bl.sha }] });
+        const tree = [{ path: SITE.data, mode: "100644", type: "blob", sha: bl.sha }];
+        // Picked images that a field still points to go up in the same commit.
+        const text = JSON.stringify(values);
+        const ups = [...scFiles.entries()].filter(([p]) => text.includes(JSON.stringify(p).slice(1, -1)));
+        for (const [, u] of ups) {
+          const ib = await gh("POST", `/repos/${SITE.repo}/git/blobs`, { content: await b64(u.blob), encoding: "base64" });
+          tree.push({ path: SITE.publicDir + "/" + u.rel, mode: "100644", type: "blob", sha: ib.sha });
+        }
+        const t = await gh("POST", `/repos/${SITE.repo}/git/trees`, { base_tree: commit.tree.sha, tree });
         const c = await gh("POST", `/repos/${SITE.repo}/git/commits`, { message: `Edit ${changed.map((s) => s.key).join(", ")} (from the repofolio admin page)`, tree: t.sha, parents: [parent] });
         await gh("PATCH", `/repos/${SITE.repo}/git/refs/heads/${enc(SITE.branch)}`, { sha: c.sha });
         for (const s of changed) s.value = values[s.key];
+        for (const [p] of ups) scFiles.delete(p);
+        $$(".sc-picked", contentBox).forEach((n) => (n.textContent = ""));
         $(".sc-foot", contentBox).classList.remove("dirty");
         msg.classList.remove("busy");
         msg.textContent = "✓ " + CT.saved;

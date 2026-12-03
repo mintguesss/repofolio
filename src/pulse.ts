@@ -1,6 +1,6 @@
 // Who is looking: traffic (views, referrers), new stars and forks, and workflows whose latest run failed.
 // GitHub keeps traffic for 14 days only, so the daily numbers are merged into the state branch run by run.
-import { GitHubError, type GitHubClient } from "./github.js";
+import { GitHubClient, GitHubError } from "./github.js";
 import type { RepoRecord } from "./types.js";
 import { pool } from "./urlcheck.js";
 
@@ -73,7 +73,21 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   let why = "";
   // Star and fork lists that failed, by HTTP status, so a token problem shows up in the log.
   const failed: Record<string, number> = {};
-  const miss = (e: unknown) => { const k = e instanceof GitHubError ? String(e.status) : "network"; failed[k] = (failed[k] ?? 0) + 1; return null; };
+  let failMsg = "";
+  const miss = (e: unknown) => {
+    const k = e instanceof GitHubError ? String(e.status) : "network";
+    failed[k] = (failed[k] ?? 0) + 1;
+    if (!failMsg && e instanceof GitHubError) failMsg = /"message"s*:s*"([^"]{1,120})"/.exec(e.message)?.[1] ?? "";
+    return null;
+  };
+  // Star and fork lists of a public repo are public: when the token is refused, ask without it.
+  const anon = new GitHubClient({ userAgent: "repofolio" });
+  const list = async <T>(r: RepoRecord, path: string, accept?: string): Promise<T | null> => {
+    try { return await client.get<T>(path, accept); } catch (e) {
+      if (!r.private && e instanceof GitHubError && e.status === 403) { try { return await anon.get<T>(path, accept); } catch { /* fall through */ } }
+      return miss(e);
+    }
+  };
   await pool(mine, 4, async (r) => {
     const full = r.fullName;
     {
@@ -103,13 +117,13 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
       const last = Math.ceil(r.stars / 100);
       const pages = last > 1 ? [last - 1, last] : [1];
       for (const page of pages) {
-        const list = await client.get<GhStar[]>(`/repos/${full}/stargazers?per_page=100&page=${page}`, "application/vnd.github.star+json").catch(miss);
-        for (const s of list ?? []) if (s.user && Date.parse(s.starred_at) >= since) events.push({ at: s.starred_at, repo: full, user: s.user.login, kind: "star" });
+        const got = await list<GhStar[]>(r, `/repos/${full}/stargazers?per_page=100&page=${page}`, "application/vnd.github.star+json");
+        for (const s of got ?? []) if (s.user && Date.parse(s.starred_at) >= since) events.push({ at: s.starred_at, repo: full, user: s.user.login, kind: "star" });
       }
     }
     if (r.forks > 0) {
-      const list = await client.get<GhFork[]>(`/repos/${full}/forks?sort=newest&per_page=30`).catch(miss);
-      for (const f of list ?? []) if (Date.parse(f.created_at) >= since) events.push({ at: f.created_at, repo: full, user: f.owner.login, kind: "fork" });
+      const got = await list<GhFork[]>(r, `/repos/${full}/forks?sort=newest&per_page=30`);
+      for (const f of got ?? []) if (Date.parse(f.created_at) >= since) events.push({ at: f.created_at, repo: full, user: f.owner.login, kind: "fork" });
     }
   });
   // Some repos refused (a token limited to a few repos) is fine; none readable means the permission is missing.
@@ -121,6 +135,6 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const uniq = events.filter((e) => !self.has(e.user.toLowerCase()) && e.user.toLowerCase() !== e.repo.split("/")[0]!.toLowerCase()).filter((e) => { const k = `${e.kind}:${e.repo}:${e.user}`; return !seen.has(k) && !!seen.add(k); });
   uniq.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const fails = Object.entries(failed).map(([k, n]) => `${k}×${n}`).join(", ");
-  opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; star/fork lists failed: ${fails}` : ""}`);
+  opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; star/fork lists failed: ${fails}${failMsg ? ` (GitHub: ${failMsg})` : ""}` : ""}`);
   return { traffic, events: uniq.slice(0, 80), ...(denied ? { denied } : {}) };
 }

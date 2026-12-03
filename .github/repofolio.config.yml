@@ -43,7 +43,7 @@ admin:
 # Promotion: drafts for new projects / releases / milestones / weekly digest, reviewed in the admin page's 📣 tab.
 promote:
   enabled: true
-  platforms: [linkedin, threads, bluesky, x, devto, ptt, hn, reddit]
+  platforms: [linkedin, threads, x, devto, reddit]
   hashtags: [buildinpublic]
 # Competitor analysis per project (admin page only).
 competitors:

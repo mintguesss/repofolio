@@ -1672,6 +1672,202 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
         });
       });
     }
+    // Site content: every other top-level section of the data file as a form. Saving writes only the changed sections.
+    const CT = ST.content || {};
+    const SKIP = new Set(["projects", "builds"]);
+    const contentBox = document.createElement("section");
+    contentBox.className = "sc";
+    let scData = null; // sections read from the data file: { key, ok, value, get }
+    const lab = (k) => (CT.labels && CT.labels[k]) || k;
+    const isImg = (k) => /image|photo|logo|avatar|cover/i.test(k || "");
+    const absUrl = (u) => { try { return u ? new URL(u, SITE.url || location.href).href : ""; } catch (e) { return ""; } };
+    const scEl = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+    const objList = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && !Array.isArray(x));
+    // An empty copy of an entry: same fields, empty values; a list of entries keeps one empty entry so its shape survives.
+    const scBlank = (v) => (objList(v) ? [scBlank(v[0])] : Array.isArray(v) ? [] : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scBlank(x)])) : typeof v === "number" ? 0 : typeof v === "boolean" ? false : "");
+    const tidy = () => {
+      if (!scData) return;
+      const n = scData.filter((s) => s.get && JSON.stringify(s.get()) !== JSON.stringify(s.value)).length;
+      const scBtn = $(".sc-save", contentBox), msg = $(".sc-msg", contentBox);
+      if (scBtn) scBtn.disabled = !n;
+      const foot = $(".sc-foot", contentBox);
+      if (foot) foot.classList.toggle("dirty", n > 0);
+      if (msg && !msg.classList.contains("busy")) { msg.classList.remove("bad"); msg.textContent = n ? fill(CT.changed, { n }) : ""; }
+    };
+    const scBtn = (txt, title, fn, cls = "") => { const b = scEl("button", "btn ghost sc-b " + cls, esc(txt)); b.type = "button"; if (title) { b.title = title; b.setAttribute("aria-label", title); } b.addEventListener("click", () => { fn(); tidy(); }); return b; };
+    // One scEditor per value, by its shape. Each returns its element and a way to read the value back.
+    function scEd(v, key) {
+      if (Array.isArray(v) && objList(v)) {
+        const box = scEl("div", "sc-list"), items = [], tpl = v[0];
+        const add = (x) => {
+          const card = scEl("div", "sc-item"), inner = scEd(x, key), bar = scEl("div", "sc-bar");
+          const it = { card, get: inner.get };
+          const move = (d) => { const i = items.indexOf(it), j = i + d; if (j < 0 || j >= items.length) return; items.splice(i, 1); items.splice(j, 0, it); items.forEach((o) => box.insertBefore(o.card, addBtn)); };
+          bar.append(scBtn("↑", CT.up, () => move(-1)), scBtn("↓", CT.down, () => move(1)), scBtn("✕", CT.remove, () => { items.splice(items.indexOf(it), 1); card.remove(); }, "sc-del"));
+          card.append(bar, inner.el);
+          items.push(it);
+          box.insertBefore(card, addBtn);
+        };
+        const addBtn = scBtn("＋ " + CT.add, "", () => add(scBlank(tpl)), "sc-add");
+        box.append(addBtn);
+        v.forEach(add);
+        return { el: box, get: () => items.map((o) => o.get()) };
+      }
+      if (Array.isArray(v)) {
+        const ta = scEl("textarea", "sc-lines");
+        ta.value = v.map((x) => (x == null ? "" : String(x))).join("\n");
+        ta.rows = Math.min(Math.max(v.length + 1, 2), 12);
+        ta.placeholder = CT.lines;
+        const wrap = scEl("div", "sc-linesw");
+        wrap.append(ta, scEl("small", "sc-hint", esc(CT.lines)));
+        // Lines kept as typed (only blank ones dropped), so untouched lists compare equal.
+        return { el: wrap, get: () => ta.value.split("\n").filter((x) => x.trim()) };
+      }
+      if (v && typeof v === "object") {
+        const vals = Object.values(v);
+        // Named groups of lists (like skills by category): the names are scEditable too.
+        if (vals.length && vals.every(Array.isArray) && !vals.some(objList)) {
+          const box = scEl("div", "sc-dict"), rows = [];
+          const add = (k, list) => {
+            const row = scEl("div", "sc-drow"), name = scEl("input", "sc-in");
+            name.value = k; name.placeholder = CT.category;
+            const inner = scEd(list, "");
+            const r = { row, get: () => [name.value.trim(), inner.get()] };
+            row.append(name, inner.el, scBtn("✕", CT.remove, () => { rows.splice(rows.indexOf(r), 1); row.remove(); }, "sc-del"));
+            rows.push(r);
+            box.insertBefore(row, addBtn);
+          };
+          const addBtn = scBtn("＋ " + CT.category, "", () => add("", []), "sc-add");
+          box.append(addBtn);
+          Object.entries(v).forEach(([k, x]) => add(k, x));
+          return { el: box, get: () => Object.fromEntries(rows.map((r) => r.get()).filter(([k]) => k)) };
+        }
+        const grid = scEl("div", "sc-grid"), parts = [];
+        for (const [k, x] of Object.entries(v)) {
+          const f = x && typeof x === "object" ? scEl("div", "sc-f wide") : scEl("label", "sc-f");
+          f.append(scEl("span", "sc-l", esc(lab(k))));
+          const inner = scEd(x, k);
+          f.append(inner.el);
+          grid.append(f);
+          parts.push([k, inner]);
+        }
+        return { el: grid, get: () => Object.fromEntries(parts.map(([k, p]) => [k, p.get()])) };
+      }
+      if (typeof v === "boolean") {
+        const cb = scEl("input"); cb.type = "checkbox"; cb.checked = v;
+        return { el: cb, get: () => cb.checked };
+      }
+      const long = typeof v === "string" && (v.length > 70 || v.includes("\n") || /^(desc|description|bio|summary)$/i.test(key || ""));
+      const inp = scEl(long ? "textarea" : "input", "sc-in");
+      if (long) inp.rows = Math.min(Math.max(Math.ceil(String(v).length / 60), 2), 8);
+      if (typeof v === "number") inp.type = "number";
+      inp.value = v == null ? "" : String(v);
+      const get = () => (typeof v === "number" ? Number(inp.value) || 0 : inp.value);
+      if (!isImg(key)) return { el: inp, get };
+      // Image paths: a small preview next to the path.
+      const wrap = scEl("div", "sc-img"), img = scEl("img");
+      img.alt = ""; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+      const show = () => { const u = absUrl(inp.value.trim()); img.hidden = !u; if (u) img.src = u; };
+      img.onerror = () => { img.hidden = true; };
+      inp.addEventListener("input", show);
+      show();
+      wrap.append(img, inp);
+      return { el: wrap, get };
+    }
+    function drawContent() {
+      contentBox.innerHTML = `<h3 class="si-h">${esc(CT.title)}</h3><p class="si-sub">${esc(CT.sub)}</p>`;
+      if (!scData) {
+        const load = scBtn(CT.load, "", () => loadContent(load), "primary");
+        load.classList.remove("ghost");
+        contentBox.append(load);
+        return;
+      }
+      const body = scEl("div", "sc-body");
+      // Plain values at the top (name, title, email…) share one card.
+      const basic = scData.filter((s) => s.ok && !SKIP.has(s.key) && (s.value == null || typeof s.value !== "object"));
+      if (basic.length) {
+        const sec = scEl("details", "sc-sec"); sec.open = true;
+        sec.append(scEl("summary", "", `<b>${esc(CT.basic)}</b>`));
+        const grid = scEl("div", "sc-grid");
+        for (const s of basic) {
+          const f = scEl("label", "sc-f"), inner = scEd(s.value, s.key);
+          f.append(scEl("span", "sc-l", esc(lab(s.key))), inner.el);
+          grid.append(f);
+          s.get = inner.get;
+        }
+        sec.append(grid);
+        body.append(sec);
+      }
+      for (const s of scData) {
+        if (SKIP.has(s.key) || basic.includes(s)) continue;
+        const sec = scEl("details", "sc-sec");
+        const count = Array.isArray(s.value) ? s.value.length : s.value && typeof s.value === "object" ? Object.keys(s.value).length : 0;
+        sec.append(scEl("summary", "", `<b>${esc(lab(s.key))}</b>${s.ok && count ? `<em>${count}</em>` : ""}${s.key !== lab(s.key) ? `<code>${esc(s.key)}</code>` : ""}`));
+        if (!s.ok) {
+          sec.append(scEl("p", "sc-raw", `${esc(CT.raw)} <a href="https://github.com/${esc(SITE.repo)}/blob/${esc(SITE.branch)}/${esc(SITE.data)}" target="_blank" rel="noopener">GitHub ↗</a>`));
+        } else {
+          const inner = scEd(s.value, s.key);
+          sec.append(inner.el);
+          s.get = inner.get;
+        }
+        body.append(sec);
+      }
+      const foot = scEl("div", "sc-foot");
+      const save = scEl("button", "btn primary sc-save", esc(CT.save)); save.type = "button"; save.disabled = true;
+      save.addEventListener("click", () => saveContent(save));
+      foot.append(scEl("span", "pp-msg sc-msg"), save);
+      contentBox.append(body, foot);
+    }
+    async function loadContent(b) {
+      b.disabled = true; b.textContent = CT.loading;
+      try {
+        const data = await gh("GET", `/repos/${SITE.repo}/contents/${enc(SITE.data)}?ref=${enc(SITE.branch)}`, null, true);
+        if (data == null) throw new Error(ST.readFail);
+        scData = PK.sections(data);
+        drawContent();
+      } catch (err) {
+        b.disabled = false; b.textContent = CT.load;
+        toast(String(err.message || err));
+      }
+    }
+    async function saveContent(save) {
+      const changed = scData.filter((s) => s.get && JSON.stringify(s.get()) !== JSON.stringify(s.value));
+      if (!changed.length) return;
+      const msg = $(".sc-msg", contentBox);
+      save.disabled = true; msg.classList.remove("bad"); msg.classList.add("busy"); msg.textContent = CT.saving;
+      try {
+        const head = await gh("GET", `/repos/${SITE.repo}/git/ref/heads/${enc(SITE.branch)}`);
+        const parent = head.object.sha;
+        const commit = await gh("GET", `/repos/${SITE.repo}/git/commits/${parent}`);
+        const data = await gh("GET", `/repos/${SITE.repo}/contents/${enc(SITE.data)}?ref=${parent}`, null, true);
+        if (data == null) throw new Error(ST.readFail);
+        // Someone (or another tab) changed one of these sections since it was opened: don't overwrite it.
+        const now = new Map(PK.sections(data).map((s) => [s.key, s]));
+        if (changed.some((s) => !now.get(s.key) || !now.get(s.key).ok || JSON.stringify(now.get(s.key).value) !== JSON.stringify(s.value))) {
+          const e = new Error(CT.moved); e.moved = true; throw e;
+        }
+        const values = Object.fromEntries(changed.map((s) => [s.key, s.get()]));
+        const next = PK.setSections(data, values);
+        const bl = await gh("POST", `/repos/${SITE.repo}/git/blobs`, { content: next, encoding: "utf-8" });
+        const t = await gh("POST", `/repos/${SITE.repo}/git/trees`, { base_tree: commit.tree.sha, tree: [{ path: SITE.data, mode: "100644", type: "blob", sha: bl.sha }] });
+        const c = await gh("POST", `/repos/${SITE.repo}/git/commits`, { message: `Edit ${changed.map((s) => s.key).join(", ")} (from the repofolio admin page)`, tree: t.sha, parents: [parent] });
+        await gh("PATCH", `/repos/${SITE.repo}/git/refs/heads/${enc(SITE.branch)}`, { sha: c.sha });
+        for (const s of changed) s.value = values[s.key];
+        $(".sc-foot", contentBox).classList.remove("dirty");
+        msg.classList.remove("busy");
+        msg.textContent = "✓ " + CT.saved;
+        watchRuns(SITE.repo, Date.now(), { label: S.run.site, doneText: S.run.live, link: SITE.url ? SITE.url.replace(/\/?$/, "/") + "?v=" + Date.now() : "" });
+      } catch (err) {
+        msg.classList.remove("busy");
+        msg.classList.add("bad");
+        msg.textContent = String(err.message || err);
+        if (err.moved) { const r = scBtn(CT.reload, "", () => { scData = null; drawContent(); loadContent($(".btn.primary", contentBox)); }); msg.append(" ", r); }
+        else save.disabled = false;
+      }
+    }
+    contentBox.addEventListener("input", tidy);
+    drawContent();
+
     // The section the build suggests from the repo's type goes first; the other one is a click away.
     const kindsFor = (x) => (x.as && x.as.kind === "project" ? ["project", "build"] : ["build", "project"]);
     const asHtml = (x) => (x.as ? `<p class="si-as">${esc(fill(ST.suggestAs, { k: ST.kinds[x.as.kind], why: ST.why[x.as.why] || "" }))}</p>` : "");
@@ -1686,9 +1882,13 @@ ${det.length ? `<details class="si-det" open><summary>${esc(ST.detail)} <small>$
 <h3 class="si-h">${esc(ST.suggest)} <em>${sugs.length}</em></h3><p class="si-sub">${esc(ST.suggestSub)}</p>
 ${sugs.length ? `<div class="si-list">${sugs.map((x) => `<article class="si-card" data-repo="${esc(x.repo)}">${x.form.image ? `<img src="${esc(x.form.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}<div><div class="si-card-h"><b>${esc(x.form.title)}</b>${x.team ? `<span class="pill team">👥 ${esc(x.team)}</span>` : ""}<span class="si-repo">${esc(x.repo)}</span></div>${x.summary ? `<p>${esc(x.summary)}</p>` : `<p class="si-nozh">${esc(ST.noZh)}</p>`}${asHtml(x)}<div class="si-card-a">${kindsFor(x).map((k, i) => `<button type="button" class="btn ${i ? "ghost" : "primary"}" data-si-edit="${esc(x.repo)}" data-si-as="${k}">${esc(fill(ST.addAs, { k: ST.kinds[k] }))}</button>`).join("")}<button type="button" class="btn ghost" data-si-claude="${esc(x.repo)}"${x.waiting ? " disabled" : ""}>${esc(x.waiting ? ST.claudeWait : x.by === "llm" ? ST.claudeAgain : ST.claude)}</button><button type="button" class="btn ghost" data-si-dismiss="${esc(x.repo)}">${esc(ST.dismiss)}</button></div>${x.by ? `<small class="si-by">${esc(x.by === "llm" ? ST.byLlm : ST.byRules)}</small>` : ""}</div></article>`).join("")}</div>` : `<p class="empty">${esc(ST.none)}</p>`}
 ${orderHtml()}
+<div id="sc-slot"></div>
 ${onSiteHtml()}
 ${dis.length ? `<details class="si-dis"><summary>${esc(ST.dismissedT)} (${dis.length})</summary><p>${dis.map((x) => `<button type="button" class="pp-chip" data-si-restore="${esc(x.repo)}">${esc(x.form.title)} ↺</button>`).join(" ")}</p></details>` : ""}`;
       bindOrder();
+      // The content editor is one element kept across re-renders, so open forms keep what was typed.
+      const slot = $("#sc-slot", app);
+      if (slot) slot.replaceWith(contentBox);
     }
     render();
 

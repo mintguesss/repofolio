@@ -239,7 +239,144 @@ export function personalKit() {
     return o;
   }
 
-  return { lit, insertEntry, insertDetail, reorder, known, norm, groups, count, slugify, fileSafe, imagePath, build, apply, missing, convert, PLACE };
+  /**
+   * The top-level properties of the data file's exported object: where each value starts and ends, and the
+   * value itself when it's plain data (strings, numbers, arrays, objects). Anything else (a variable, a call,
+   * a template with `${}`) comes back with `ok: false` and is left alone.
+   */
+  interface Section { key: string; start: number; end: number; ok: boolean; value?: unknown }
+  function sections(src: string): Section[] {
+    const head = /export const \w+(\s*:[^=]+)?\s*=\s*\{/.exec(src);
+    if (!head) throw new Error("can't find `export const … = {` in the data file");
+    let i = head.index + head[0].length;
+    const fail = (m: string): never => { throw new Error(m); };
+    const ws = () => {
+      for (;;) {
+        while (i < src.length && /\s/.test(src[i]!)) i++;
+        if (src.startsWith("//", i)) { const e = src.indexOf("\n", i); i = e < 0 ? src.length : e + 1; continue; }
+        if (src.startsWith("/*", i)) { const e = src.indexOf("*/", i + 2); i = e < 0 ? src.length : e + 2; continue; }
+        return;
+      }
+    };
+    const str = (): string => {
+      const q = src[i]!;
+      let out = "";
+      i++;
+      while (i < src.length && src[i] !== q) {
+        let ch = src[i]!;
+        if (q === "`" && ch === "$" && src[i + 1] === "{") fail("template with ${}");
+        if (ch === "\\") {
+          const n = src[++i]!;
+          const map: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", "0": "\0" };
+          if (n === "u") { const m = /^u\{([0-9a-fA-F]+)\}|^u([0-9a-fA-F]{4})/.exec(src.slice(i)); if (!m) fail("bad escape"); ch = String.fromCodePoint(parseInt(m![1] ?? m![2]!, 16)); i += m![0].length - 1; }
+          else if (n === "x") { ch = String.fromCharCode(parseInt(src.slice(i + 1, i + 3), 16)); i += 2; }
+          else if (n === "\n") ch = "";
+          else ch = map[n] ?? n;
+        }
+        out += ch;
+        i++;
+      }
+      if (src[i] !== q) fail("unterminated string");
+      i++;
+      return out;
+    };
+    // `as const`, `as SomeType` after a value.
+    const asType = () => { ws(); while (/^as\s/.test(src.slice(i, i + 3))) { i += 2; ws(); const m = /^[\w$.]+(\[\])?/.exec(src.slice(i)); if (!m) fail("bad `as`"); i += m![0].length; ws(); } };
+    const key = (): string => {
+      ws();
+      const c = src[i]!;
+      if (c === '"' || c === "'") return str();
+      const m = /^[A-Za-z_$][\w$]*|^\d+/.exec(src.slice(i));
+      if (!m) fail("bad key");
+      i += m![0].length;
+      return m![0];
+    };
+    const value = (): unknown => {
+      ws();
+      const c = src[i];
+      let v: unknown;
+      if (c === '"' || c === "'" || c === "`") v = str();
+      else if (c === "[") {
+        i++;
+        const arr: unknown[] = [];
+        for (;;) { ws(); if (src[i] === "]") { i++; break; } arr.push(value()); ws(); if (src[i] === ",") i++; else if (src[i] !== "]") fail("expected , or ]"); }
+        v = arr;
+      } else if (c === "{") {
+        i++;
+        const obj: Record<string, unknown> = {};
+        for (;;) { ws(); if (src[i] === "}") { i++; break; } const k = key(); ws(); if (src[i] !== ":") fail("expected :"); i++; obj[k] = value(); ws(); if (src[i] === ",") i++; else if (src[i] !== "}") fail("expected , or }"); }
+        v = obj;
+      } else {
+        const m = /^-?\d+(\.\d+)?([eE][+-]?\d+)?|^true\b|^false\b|^null\b/.exec(src.slice(i));
+        if (!m) fail("not plain data");
+        i += m![0].length;
+        v = m![0] === "true" ? true : m![0] === "false" ? false : m![0] === "null" ? null : Number(m![0]);
+      }
+      asType();
+      return v;
+    };
+    // Skip a value we can't read, by brackets and strings, up to the comma or brace that ends it.
+    const skip = () => {
+      let depth = 0;
+      while (i < src.length) {
+        const c = src[i]!;
+        if (c === '"' || c === "'" || c === "`") { const q = c; i++; while (i < src.length && src[i] !== q) i += src[i] === "\\" ? 2 : 1; i++; continue; }
+        if (src.startsWith("//", i) || src.startsWith("/*", i)) { ws(); continue; }
+        if ("[{(".includes(c)) depth++;
+        else if ("]})".includes(c)) { if (!depth) return; depth--; }
+        else if (c === "," && !depth) return;
+        i++;
+      }
+    };
+    const out: Section[] = [];
+    for (;;) {
+      ws();
+      if (src[i] === "}" || i >= src.length) break;
+      const k = key();
+      ws();
+      if (src[i] !== ":") fail(`expected : after ${k}`);
+      i++;
+      ws();
+      const start = i;
+      let sec: Section;
+      try {
+        const v = value();
+        // The value ends before any `as const` and trailing space, so writing it back keeps those.
+        let end = i;
+        while (end > start && /\s/.test(src[end - 1]!)) end--;
+        const tail = /\s*as\s+[\w$.]+(\[\])?\s*$/.exec(src.slice(start, end));
+        if (tail) end -= tail[0].length;
+        sec = { key: k, start, end, ok: true, value: v };
+      } catch {
+        i = start;
+        skip();
+        let end = i;
+        while (end > start && /\s/.test(src[end - 1]!)) end--;
+        sec = { key: k, start, end, ok: false };
+      }
+      out.push(sec);
+      ws();
+      if (src[i] === ",") i++;
+    }
+    return out;
+  }
+
+  /** Write new values for some top-level properties; the rest of the file (comments, order, layout) stays as it is. */
+  function setSections(src: string, changes: Record<string, unknown>): string {
+    const nl = src.includes("\r\n") ? "\r\n" : "\n";
+    let text = src.replace(/\r\n/g, "\n");
+    const secs = sections(text).filter((s) => s.ok && s.key in changes).sort((a, b) => b.start - a.start);
+    for (const s of secs) {
+      const line = text.lastIndexOf("\n", s.start) + 1;
+      const ind = /^[ \t]*/.exec(text.slice(line))![0];
+      const v = changes[s.key];
+      // Long lists of objects one per line, like the file has them; plain values as they come.
+      text = text.slice(0, s.start) + lit(v, ind, Array.isArray(v) && v.some((x) => x && typeof x === "object")) + text.slice(s.end);
+    }
+    return nl === "\n" ? text : text.replace(/\n/g, nl);
+  }
+
+  return { lit, insertEntry, insertDetail, reorder, known, norm, groups, count, slugify, fileSafe, imagePath, build, apply, missing, convert, PLACE, sections, setSections };
 }
 
 export type PersonalKit = ReturnType<typeof personalKit>;

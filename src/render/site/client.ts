@@ -1204,21 +1204,46 @@ export function clientMain(): void {
   }
   document.addEventListener("click", (e) => { if (e.target.closest("[data-rp-reload]")) location.replace(location.pathname + "?v=" + Date.now() + location.hash); });
 
-  async function dispatch(reqs, o) {
+  // GitHub keeps one waiting run per concurrency group and cancels the older one, so two quick
+  // clicks (skip one draft, approve another) used to lose the first. Clicks within a moment go out
+  // as one run, and a run is only dispatched once no other run of the workflow is still waiting.
+  let dq = [], dqWait = [], dqTimer = 0;
+  function dispatch(reqs, o) {
     const tok = load(TK);
     const tokBox = $("#pp-tok-box");
     if (!tok || !AD || !AD.dispatch) {
       if (tokBox) { goPage("admin"); setTimeout(() => { tokBox.open = true; tokBox.scrollIntoView({ block: "center", behavior: "smooth" }); }, 120); }
-      throw new Error(SP.needToken);
+      return Promise.reject(new Error(SP.needToken));
     }
-    const d = AD.dispatch;
-      const r = await fetch(`https://api.github.com/repos/${d.repo}/actions/workflows/${encodeURIComponent(d.workflow)}/dispatches`, {
+    return new Promise((res, rej) => {
+      dq.push(...reqs);
+      dqWait.push({ res, rej, o });
+      clearTimeout(dqTimer);
+      dqTimer = setTimeout(flushDispatch, 1500);
+    });
+  }
+  async function flushDispatch() {
+    const reqs = dq.splice(0), waits = dqWait.splice(0);
+    const d = AD.dispatch, tok = load(TK);
+    const H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+    const wf = `https://api.github.com/repos/${d.repo}/actions/workflows/${encodeURIComponent(d.workflow)}`;
+    try {
+      for (let i = 0; i < 36; i++) {
+        const runs = await fetch(`${wf}/runs?per_page=10`, { headers: H, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (!runs || !(runs.workflow_runs || []).some((x) => ["queued", "pending", "waiting", "requested"].includes(x.status))) break;
+        await new Promise((r) => setTimeout(r, 5000));
+      }
+      const r = await fetch(`${wf}/dispatches`, {
         method: "POST",
-        headers: { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
+        headers: { ...H, "Content-Type": "application/json" },
         body: JSON.stringify({ ref: d.ref, inputs: { posts: JSON.stringify(reqs) } }),
       });
       if (!r.ok) { let m = ""; try { m = (await r.json()).message || ""; } catch (e) {} throw new Error(`${SP.failed} (${r.status}${m ? ": " + m : ""})`); }
-      watchRuns(d.repo, Date.now(), { label: S.run.repofolio, reload: !!(o && o.reload), offerReload: true });
+      watchRuns(d.repo, Date.now(), { label: S.run.repofolio, reload: waits.some((w) => w.o && w.o.reload), offerReload: true });
+      waits.forEach((w) => w.res());
+    } catch (err) {
+      waits.forEach((w) => w.rej(err));
+    }
   }
   if (AD) {
     const tokEl = $("#pp-tok"), tokState = $("#pp-tok-state"), tokBox = $("#pp-tok-box");

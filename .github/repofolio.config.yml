@@ -41,9 +41,9 @@ issues:
 # Private admin view: same site + private repos, encrypted with the REPOFOLIO_ADMIN_PASSWORD secret.
 admin:
   page: hq-b1a934b7906b.html
-# Promotion: drafts for new projects / releases / milestones / weekly digest, reviewed in the admin page's 📣 tab.
+# Promotion: off since 2026-12-04. Posts are written by hand with Claude Code (skills in D:/project/social-posts) and posted manually.
 promote:
-  enabled: true
+  enabled: false
   platforms: [linkedin, threads, x, devto, reddit]
   hashtags: [buildinpublic]
 # Competitor analysis per project (admin page only).
@@ -52,7 +52,7 @@ competitors:
 # Claude (optional): only used when the ANTHROPIC_API_KEY secret is set. Usage shows in the admin overview.
 llm:
   model: claude-haiku-5-5 # Haiku 5.5 ≈ $0.10 / $0.50 per million tokens in / out
-  features: {summaries: false, intros: false, drafts: true, competitors: false}
+  features: {summaries: false, intros: false, drafts: false, competitors: false}
   monthlyBudget: 1 # USD; stops calling Claude for the rest of the month when reached (0 = no cap)
 projects:
   aidit_backup:

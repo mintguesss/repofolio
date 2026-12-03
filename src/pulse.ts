@@ -77,14 +77,17 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const miss = (e: unknown) => {
     const k = e instanceof GitHubError ? String(e.status) : "network";
     failed[k] = (failed[k] ?? 0) + 1;
-    if (!failMsg && e instanceof GitHubError) failMsg = /"message"s*:s*"([^"]{1,120})"/.exec(e.message)?.[1] ?? "";
+    if (!failMsg && e instanceof GitHubError) {
+      const need = e.headers?.get("x-accepted-github-permissions");
+      failMsg = [/"message"s*:s*"([^"]{1,120})"/.exec(e.message)?.[1], need && `needs ${need}`].filter(Boolean).join("; ");
+    }
     return null;
   };
   // Star and fork lists of a public repo are public: when the token is refused, ask without it.
   const anon = new GitHubClient({ userAgent: "repofolio" });
   const list = async <T>(r: RepoRecord, path: string, accept?: string): Promise<T | null> => {
     try { return await client.get<T>(path, accept); } catch (e) {
-      if (!r.private && e instanceof GitHubError && e.status === 403) { try { return await anon.get<T>(path, accept); } catch { /* fall through */ } }
+      if (!r.private && e instanceof GitHubError && e.status === 403) { try { return await anon.get<T>(path, accept); } catch (a) { const k = `anon ${a instanceof GitHubError ? a.status : "network"}`; failed[k] = (failed[k] ?? 0) + 1; } }
       return miss(e);
     }
   };

@@ -6,7 +6,7 @@ staleDays: 90
 includePrivate: true # private repos only appear in the encrypted admin page
 site:
   url: https://mintguesss.github.io/repofolio/
-  ogImage: https://raw.githubusercontent.com/mintguesss/repofolio/main/docs/screenshots/og.png # share preview for LinkedIn etc.
+  ogImage: https://raw.githubusercontent.com/mintguesss/repofolio/main/docs/screenshots/og.png?v=2 # share preview for LinkedIn etc.
   links:
     - {label: 個人網站, url: https://mintguesss.github.io/personal_web/}
   hero:

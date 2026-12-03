@@ -1,6 +1,6 @@
 // Who is looking: traffic (views, referrers), new stars and forks, and workflows whose latest run failed.
 // GitHub keeps traffic for 14 days only, so the daily numbers are merged into the state branch run by run.
-import { GitHubClient, GitHubError } from "./github.js";
+import { GitHubError, type GitHubClient } from "./github.js";
 import type { RepoRecord } from "./types.js";
 import { pool } from "./urlcheck.js";
 
@@ -83,6 +83,10 @@ interface GhViews { count: number; uniques: number; views: { timestamp: string; 
 interface GhRef { referrer: string; count: number; uniques: number }
 interface GhStar { starred_at: string; user: { login: string } | null }
 interface GhFork { created_at: string; owner: { login: string } }
+interface GqlRes {
+  data?: { repository: { stargazers: { edges: { starredAt: string; node: { login: string } | null }[] }; forks: { nodes: { createdAt: string; owner: { login: string } | null }[] } } | null };
+  errors?: { message?: string }[];
+}
 
 /** Repos you own (not forks, archived or team repos you only contribute to): traffic needs push access. */
 export async function collectPulse(client: GitHubClient, repos: RepoRecord[], opts: { now?: Date; log?: (m: string) => void; self?: string[] } = {}): Promise<Pulse> {
@@ -105,14 +109,23 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
     }
     return null;
   };
-  // Star and fork lists of a public repo are public: when the token is refused, ask without it.
-  const anon = new GitHubClient({ userAgent: "repofolio" });
   const list = async <T>(r: RepoRecord, path: string, accept?: string): Promise<T | null> => {
-    try { return await client.get<T>(path, accept); } catch (e) {
-      blind.add(r.fullName);
-      if (!r.private && e instanceof GitHubError && e.status === 403) { try { return await anon.get<T>(path, accept); } catch (a) { const k = `anon ${a instanceof GitHubError ? a.status : "network"}`; failed[k] = (failed[k] ?? 0) + 1; } }
-      return miss(e);
-    }
+    try { return await client.get<T>(path, accept); } catch (e) { blind.add(r.fullName); return miss(e); }
+  };
+  // REST lists stargazers only to tokens with write access; GraphQL is the second try.
+  const gql = { ok: 0, err: "" };
+  const viaGraphql = async (r: RepoRecord): Promise<boolean> => {
+    const [owner, name] = r.fullName.split("/");
+    const query = "query($o:String!,$n:String!){repository(owner:$o,name:$n){stargazers(last:50,orderBy:{field:STARRED_AT,direction:ASC}){edges{starredAt node{login}}} forks(last:30,orderBy:{field:CREATED_AT,direction:ASC}){nodes{createdAt owner{login}}}}}";
+    try {
+      const res = await client.post<GqlRes>("/graphql", { query, variables: { o: owner, n: name } });
+      const repo = res.data?.repository;
+      if (!repo) { gql.err ||= res.errors?.[0]?.message?.slice(0, 120) ?? "no data"; return false; }
+      for (const e of repo.stargazers.edges) if (e.node && Date.parse(e.starredAt) >= since) events.push({ at: e.starredAt, repo: r.fullName, user: e.node.login, kind: "star" });
+      for (const f of repo.forks.nodes) if (f.owner && Date.parse(f.createdAt) >= since) events.push({ at: f.createdAt, repo: r.fullName, user: f.owner.login, kind: "fork" });
+      gql.ok++;
+      return true;
+    } catch (e) { gql.err ||= (e as Error).message.slice(0, 120); return false; }
   };
   const today = now.toISOString().slice(0, 10);
   const blind = new Set<string>();
@@ -153,6 +166,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
       const got = await list<GhFork[]>(r, `/repos/${full}/forks?sort=newest&per_page=30`);
       for (const f of got ?? []) if (Date.parse(f.created_at) >= since) events.push({ at: f.created_at, repo: full, user: f.owner.login, kind: "fork" });
     }
+    if (blind.has(full) && await viaGraphql(r)) blind.delete(full);
   });
   // Some repos refused (a token limited to a few repos) is fine; none readable means the permission is missing.
   const denied = refused > 0 && !Object.keys(traffic).length;
@@ -163,7 +177,7 @@ export async function collectPulse(client: GitHubClient, repos: RepoRecord[], op
   const uniq = events.filter((e) => !self.has(e.user.toLowerCase()) && e.user.toLowerCase() !== e.repo.split("/")[0]!.toLowerCase()).filter((e) => { const k = `${e.kind}:${e.repo}:${e.user}`; return !seen.has(k) && !!seen.add(k); });
   uniq.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   const fails = Object.entries(failed).map(([k, n]) => `${k}×${n}`).join(", ");
-  opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; star/fork lists failed: ${fails}${failMsg ? ` (GitHub: ${failMsg})` : ""}` : ""}`);
+  opts.log?.(`pulse: traffic for ${Object.keys(traffic).length} repo(s), ${uniq.length} star/fork event(s) in 90 days${fails ? `; REST star/fork lists refused: ${fails}${failMsg ? ` (GitHub: ${failMsg})` : ""}; GraphQL read ${gql.ok}${gql.err ? `, GraphQL error: ${gql.err}` : ""}` : ""}${blind.size ? `; ${blind.size} repo(s) fall back to daily counts` : ""}`);
   // Today's counts for every repo: new stars show up as day-to-day differences even when the lists are refused.
   for (const r of mine) traffic[r.fullName] = { ...(traffic[r.fullName] ?? { d: {} }), s: { [today]: [r.stars, r.forks] } };
   return { traffic, events: uniq.slice(0, 80), ...(denied ? { denied } : {}), ...(blind.size ? { blind: [...blind] } : {}) };

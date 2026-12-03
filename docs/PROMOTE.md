@@ -28,7 +28,7 @@ nightly scan ─→ detect events ─→ drafts (Claude or templates) ─→ sto
 | Weekly digest | Every Monday (configurable): last week's commits, releases, new stars |
 | Spotlight | "📣 Write a post about this" in a project's admin modal |
 
-Links point to `<portfolio>/p/<project>/`, a share page whose preview card uses the project's cover and which opens the project in the portfolio.
+Posts about a project link to its GitHub repo; the portfolio intro and the weekly digest link to the portfolio. (The share pages at `<portfolio>/p/<project>/` still exist for sharing by hand.)
 
 ## Post styles
 
@@ -117,7 +117,7 @@ Tokens expire after 60 days and self-serve apps get no refresh token. When it ex
 3. Set the schedule to **Immediately as data arrives** and switch the scenario on.
 4. Save the webhook URL as the secret `LINKEDIN_WEBHOOK`.
 
-repofolio posts JSON `{ text, commentary, url, title, summary, image, key }` to the URL. `commentary` is `text` with LinkedIn's reserved characters (`( ) # @ *` and so on) escaped, which LinkedIn modules need; without it a post gets cut at the first bracket. Both end with the link; `image` is the project's cover, for a **Create a User Image Post** module if you want a picture. When both secrets are set, `LINKEDIN_TOKEN` wins.
+repofolio posts JSON `{ text, commentary, url, title, summary, image, thumb, key }` to the URL. `thumb` is a JPG/PNG LinkedIn accepts as a link-card thumbnail (the cover, or GitHub's card when the cover is WebP). `commentary` is `text` with LinkedIn's reserved characters (`( ) # @ *` and so on) escaped, which LinkedIn modules need; without it a post gets cut at the first bracket. Both end with the link; `image` is the project's cover, for a **Create a User Image Post** module if you want a picture. When both secrets are set, `LINKEDIN_TOKEN` wins.
 
 ### Threads
 

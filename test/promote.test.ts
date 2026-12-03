@@ -77,7 +77,7 @@ describe("events", () => {
     const a2 = rec("a", { stars: 12, latestRelease: { tag: "v1.0.0", publishedAt: days(1), url: "u" }, deployments: [{ name: "production", url: "https://a.app", source: "homepage", check: { ok: true, checkedAt: "" } }] });
     const ev = detectEvents(inv([a2, rec("c"), rec("b"), rec("secret", { private: true }), rec("hidden", { showcase: false })]), c, s, NOW);
     expect(ev.map((e) => e.key).sort()).toEqual(["live:me/a", "new:me/b", "release:me/a@v1.0.0", "stars:me/a:10"]);
-    expect(ev.find((e) => e.kind === "new-project")!.url).toBe("https://me.github.io/folio/p/me-b/");
+    expect(ev.find((e) => e.kind === "new-project")!.url).toBe("https://github.com/me/b");
     expect(JSON.stringify(s)).not.toContain("secret");
     expect(detectEvents(inv([a2, rec("c"), rec("b")]), c, s, NOW)).toEqual([]);
   });

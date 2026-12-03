@@ -53,7 +53,8 @@ function repoEvent(config: Config, r: RepoRecord, kind: PostEvent["kind"], key: 
     repo: r.fullName,
     projectId: slug(r.fullName),
     title,
-    url: projectUrl(config, r),
+    // Posts link to the code: readers on LinkedIn and the like want the repo, not the portfolio page.
+    url: r.url,
     image: r.meta.image ?? r.cover ?? r.readme?.image ?? `https://opengraph.githubassets.com/1/${r.fullName}`,
     facts: { ...repoFacts(r), ...extra },
   };

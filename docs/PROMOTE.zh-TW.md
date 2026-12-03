@@ -28,7 +28,7 @@ repofolio 每晚掃描你的 repo 時，會把「發生了什麼」寫成各平�
 | 每週摘要 | 每週一（可設定），整理上週的 commit、release、新星星 |
 | 手動介紹 | 在管理頁的專案視窗按「📣 幫這個專案寫一篇」 |
 
-貼文連結指向 `作品集/p/<專案>/`。這個分享頁有專案封面當預覽圖，點進去會直接打開作品集裡的那個專案。
+專案的貼文連結指向它的 GitHub repo；作品集介紹和每週摘要指向作品集。（`作品集/p/<專案>/` 分享頁還在，可以手動分享。）
 
 ## 發文風格
 
@@ -117,7 +117,7 @@ token 60 天後到期，自助 App 沒有 refresh token。到期後管理頁的 
 3. 排程設成 **Immediately as data arrives**，打開 scenario。
 4. 把 webhook 網址存成 secret `LINKEDIN_WEBHOOK`。
 
-repofolio 會把 `{ text, commentary, url, title, summary, image, key }` 以 JSON 送到這個網址。`commentary` 是把 LinkedIn 保留字元（`( ) # @ *` 等）跳脫過的 `text`，LinkedIn 模組要用這個，不然貼文會在第一個括號被截斷。兩者結尾都有連結；`image` 是專案封面，想附圖可以改用 **Create a User Image Post** 模組。兩個 secret 都設時以 `LINKEDIN_TOKEN` 為準。
+repofolio 會把 `{ text, commentary, url, title, summary, image, thumb, key }` 以 JSON 送到這個網址。`thumb` 是 LinkedIn 能當連結卡片縮圖的 JPG/PNG（封面是 WebP 時改用 GitHub 的分享卡）。`commentary` 是把 LinkedIn 保留字元（`( ) # @ *` 等）跳脫過的 `text`，LinkedIn 模組要用這個，不然貼文會在第一個括號被截斷。兩者結尾都有連結；`image` 是專案封面，想附圖可以改用 **Create a User Image Post** 模組。兩個 secret 都設時以 `LINKEDIN_TOKEN` 為準。
 
 ### Threads
 

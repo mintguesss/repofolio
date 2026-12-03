@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkConnections, hasCreds, publishTo } from "../src/promote/platforms.js";
+import { checkConnections, hasCreds, linkedinThumb, publishTo } from "../src/promote/platforms.js";
 import type { PostEvent } from "../src/state.js";
 
 const ev = { key: "intro", url: "https://me.github.io/folio/", title: "My portfolio", facts: { summary: "All my repos" }, image: "https://me.github.io/og.png" } as unknown as PostEvent;
@@ -15,6 +15,10 @@ describe("LinkedIn through a webhook", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]![0]).toBe("https://hook.example/abc");
     expect(JSON.parse(String(calls[0]![1].body))).toMatchObject({ text: "hello (world)", commentary: String.raw`hello \(world\)`, url: ev.url, title: "My portfolio", summary: "All my repos", image: ev.image });
+  });
+  it("gives LinkedIn a thumbnail it accepts (no WebP)", () => {
+    expect(linkedinThumb(ev)).toBe("https://me.github.io/og.png");
+    expect(linkedinThumb({ ...ev, repo: "me/a", image: "https://me.github.io/a.webp" } as PostEvent)).toBe("https://opengraph.githubassets.com/1/me/a");
   });
   it("prefers the token when both are set, and reports webhook errors", async () => {
     expect(hasCreds("linkedin", {})).toBe(false);

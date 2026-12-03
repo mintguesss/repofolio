@@ -45,6 +45,12 @@ export type Env = Record<string, string | undefined>;
 
 const allSet = (keys: string[] | undefined, env: Env) => !!keys && keys.length > 0 && keys.every((k) => !!env[k]);
 export const hasCreds = (p: Platform, env: Env) => allSet(PLATFORM_INFO[p].env, env) || allSet(PLATFORM_INFO[p].alt, env);
+/** A picture LinkedIn takes as a link-card thumbnail (JPG, PNG or GIF; not WebP): the cover, else GitHub's card for the repo. */
+export function linkedinThumb(ev: PostEvent): string {
+  const ok = (u?: string) => !!u && !/\.webp(\?|#|$)/i.test(u);
+  if (ok(ev.image)) return ev.image!;
+  return ev.repo ? `https://opengraph.githubassets.com/1/${ev.repo}` : ev.image ?? "";
+}
 /** LinkedIn without its own developer app: posts go to a webhook (Make, Zapier, n8n) that posts as you. */
 const linkedinHook = (env: Env) => !env.LINKEDIN_TOKEN && !!env.LINKEDIN_WEBHOOK;
 
@@ -148,7 +154,7 @@ export async function publishTo(p: Platform, draft: DraftText, ev: PostEvent, en
     case "linkedin": {
       if (linkedinHook(env)) {
         // The scenario posts `commentary` (text escaped for LinkedIn's little-text format) to the profile; the rest is for an image or link card.
-        const res = await f(env.LINKEDIN_WEBHOOK!, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, commentary: linkedinEscape(text), url: ev.url, title: ev.title, summary: String(ev.facts.summary ?? ""), image: ev.image ?? "", key: ev.key }) });
+        const res = await f(env.LINKEDIN_WEBHOOK!, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, commentary: linkedinEscape(text), url: ev.url, title: ev.title, summary: String(ev.facts.summary ?? ""), image: ev.image ?? "", thumb: linkedinThumb(ev), key: ev.key }) });
         if (!res.ok) throw new Error(`LinkedIn webhook: ${res.status} ${(await res.text()).slice(0, 300)}`);
         return {};
       }

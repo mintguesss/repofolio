@@ -147,8 +147,8 @@ export async function publishTo(p: Platform, draft: DraftText, ev: PostEvent, en
   switch (p) {
     case "linkedin": {
       if (linkedinHook(env)) {
-        // The webhook's scenario posts `text` to the profile; the other fields are there for an image or link card.
-        const res = await f(env.LINKEDIN_WEBHOOK!, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, url: ev.url, title: ev.title, summary: String(ev.facts.summary ?? ""), image: ev.image ?? "", key: ev.key }) });
+        // The scenario posts `commentary` (text escaped for LinkedIn's little-text format) to the profile; the rest is for an image or link card.
+        const res = await f(env.LINKEDIN_WEBHOOK!, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, commentary: linkedinEscape(text), url: ev.url, title: ev.title, summary: String(ev.facts.summary ?? ""), image: ev.image ?? "", key: ev.key }) });
         if (!res.ok) throw new Error(`LinkedIn webhook: ${res.status} ${(await res.text()).slice(0, 300)}`);
         return {};
       }

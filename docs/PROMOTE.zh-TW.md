@@ -113,11 +113,11 @@ token 60 天後到期，自助 App 沒有 refresh token。到期後管理頁的 
 **不建開發者 App（webhook）。** LinkedIn 不讓新帳號或聯絡人少的帳號建粉專（「您沒有足夠的聯絡人可以建立 LinkedIn 頁面」），沒有粉專就建不了 App。這時改用 [Make](https://www.make.com)（免費方案）轉發，Make 用它自己的 LinkedIn 連線以你的名義發文：
 
 1. 在 Make 建立 scenario，第一個模組選 **Webhooks → Custom webhook**，新增 webhook 並複製網址。
-2. 第二個模組選 **LinkedIn → Create a User Text Post**，連結你的 LinkedIn 帳號，**Content** 填 webhook 的 `text` 欄位，公開範圍選公開。
+2. 第二個模組選 **LinkedIn → Create a User Text Post**，連結你的 LinkedIn 帳號，**Content** 填 webhook 的 `commentary` 欄位，公開範圍選公開。
 3. 排程設成 **Immediately as data arrives**，打開 scenario。
 4. 把 webhook 網址存成 secret `LINKEDIN_WEBHOOK`。
 
-repofolio 會把 `{ text, url, title, summary, image, key }` 以 JSON 送到這個網址。`text` 結尾已經有連結；`image` 是專案封面，想附圖可以改用 **Create a User Image Post** 模組。兩個 secret 都設時以 `LINKEDIN_TOKEN` 為準。
+repofolio 會把 `{ text, commentary, url, title, summary, image, key }` 以 JSON 送到這個網址。`commentary` 是把 LinkedIn 保留字元（`( ) # @ *` 等）跳脫過的 `text`，LinkedIn 模組要用這個，不然貼文會在第一個括號被截斷。兩者結尾都有連結；`image` 是專案封面，想附圖可以改用 **Create a User Image Post** 模組。兩個 secret 都設時以 `LINKEDIN_TOKEN` 為準。
 
 ### Threads
 

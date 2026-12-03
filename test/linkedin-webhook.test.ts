@@ -14,7 +14,7 @@ describe("LinkedIn through a webhook", () => {
     expect(await publishTo("linkedin", { text: "hello (world)" } as never, ev, env, f)).toEqual({});
     expect(calls).toHaveLength(1);
     expect(calls[0]![0]).toBe("https://hook.example/abc");
-    expect(JSON.parse(String(calls[0]![1].body))).toMatchObject({ text: "hello (world)", url: ev.url, title: "My portfolio", summary: "All my repos", image: ev.image });
+    expect(JSON.parse(String(calls[0]![1].body))).toMatchObject({ text: "hello (world)", commentary: String.raw`hello \(world\)`, url: ev.url, title: "My portfolio", summary: "All my repos", image: ev.image });
   });
   it("prefers the token when both are set, and reports webhook errors", async () => {
     expect(hasCreds("linkedin", {})).toBe(false);

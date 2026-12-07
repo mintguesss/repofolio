@@ -340,7 +340,7 @@ body[data-mode="simple"] .si-form{box-shadow:none}
 .card h3{font:700 1.08rem/1.25 var(--display);margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
 .card.big h3{font-size:1.35rem}
 .stars{font:600 .8rem var(--mono);color:#fbbf24;white-space:nowrap}
-.pill{font-size:.68rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill{font-size:.68rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;flex:none}
 .sum{margin:0;color:var(--muted);font-size:.92rem;flex:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .card.big .sum{-webkit-line-clamp:4;font-size:.98rem}
 .techs{display:flex;flex-wrap:wrap;gap:8px}
@@ -413,8 +413,6 @@ body[data-mode="simple"] .si-form{box-shadow:none}
 [data-cats]{overflow-anchor:none}
 .rc.fold{display:none}
 .rc-grid[data-cats]{gap:20px 24px}
-.grid[data-admin] .card.compact .card-top{flex-wrap:nowrap}
-.grid[data-admin] .card.compact .card-top h3{flex:1 1 auto;min-width:0}
 @media (max-width:640px){.gs-peek{display:none}[data-cats] .gs-t span{display:none}[data-cats] .grid-sep.folded em{margin-left:auto}}
 /* admin: eye toggle (on the public site or not) */
 .show-tog{margin-left:auto;border:1px solid var(--line);background:none;color:var(--muted);border-radius:999px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}

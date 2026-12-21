@@ -65,6 +65,15 @@ env: { location: "Vercel env", vars: [SUPABASE_URL] }   # names only
 cost: { monthly: 0, currency: USD }
 ```
 
+## See what runs on your machine
+
+If you use LocalDeck on the computer your projects run on, export its report and point repofolio at it. The admin page then shows which repos run there as services, whether they're up, their 24-hour and 7-day uptime, and which AI providers their code uses. It never reaches the public site.
+
+```yaml
+localdeck:
+  file: localdeck.json   # from: localdeck export --out localdeck.json
+```
+
 ## More
 
 - [Every feature in detail](docs/FEATURES.md): site pages and options, the admin tabs, posts and competitor analysis, the full `.project.yml`, commands, comparison with similar tools

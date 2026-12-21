@@ -91,6 +91,17 @@ publish:
 
 公開 repo 的執行紀錄是公開的，所以 Action 會遮蔽私有 repo 名稱、也不會印出來。不要管理版的話設 `admin: { enabled: false }`。
 
+### LocalDeck 的電腦狀態
+
+把 `localdeck.file` 指到 LocalDeck 匯出的 `localdeck.json`（`localdeck export --out localdeck.json`，或 `GET /api/export/localdeck.json`）。管理頁會多一區「在你電腦上」，內容有：
+- 幾個服務在跑
+- 每個 repo 的服務，各有運作中／停了的燈號
+- 近 24 小時 · 近 7 天上線率
+- GPU 與手動啟動標籤
+- 程式裡找到的 AI
+
+只顯示盤點裡有的 repo；檔案不存在或格式不對就略過，只記一行 log。這個檔案不含路徑、埠號或主機名稱，裡面的資料也不會進到公開網站、`projects.json`、`inventory.json` 或 `CATALOG.md`。用 Action 跑的話，把檔案 commit 到 hub repo 再填路徑。
+
 ### 自動發文和競品分析
 
 另外兩個分頁：

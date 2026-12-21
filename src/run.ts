@@ -5,6 +5,7 @@ import { renderCatalog, stats } from "./render/markdown.js";
 import { renderAdminLocked, renderAdminLogin } from "./render/admin.js";
 import { buildShowcase, esc, renderSite, selectShowcase } from "./render/site.js";
 import type { AdminExtras } from "./render/site/promo.js";
+import { matchLocalDeck, readLocalDeck } from "./localdeck.js";
 import type { Config } from "./schema.js";
 import type { Inventory } from "./types.js";
 
@@ -43,7 +44,9 @@ export function writeOutputs(inv: Inventory, config: Config, dir = config.output
   const mode = config.admin.mode === "auto" ? (password ? "encrypted" : "repo") : config.admin.mode;
   let adminPage = false;
   if (config.admin.enabled) {
-    const adminHtml = () => renderSite(adminInv, config, { admin: true, extras: opts.extras });
+    const extras: AdminExtras = { ...opts.extras };
+    extras.localdeck ??= matchLocalDeck(readLocalDeck(config.localdeck?.file, opts.log), adminInv.repos.map((r) => r.fullName));
+    const adminHtml = () => renderSite(adminInv, config, { admin: true, extras });
     if (mode === "encrypted") {
       if (password) {
         const owner = config.owners[0] ?? inv.profile?.login ?? inv.owners[0] ?? "";

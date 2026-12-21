@@ -26,6 +26,8 @@ export interface AdminExtras {
   competitors?: { enabled: boolean; reports: Record<string, CompetitorReport> };
   /** Traffic history, new stars and forks (admin overview). */
   pulse?: import("../../pulse.js").Pulse;
+  /** What LocalDeck reports about the machine your projects run on (localdeck.json). */
+  localdeck?: import("../../localdeck.js").LocalDeckData;
   /** Personal website: what's on it and what could be added. */
   site?: SiteExtras;
 }

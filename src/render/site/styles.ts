@@ -766,6 +766,7 @@ body[data-mode="simple"] .tl-body time{display:block;margin-bottom:2px}
 .ov-list li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ov-list .linklike{border:0;padding:0;color:var(--fg);font:inherit;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ov-list .linklike:hover{color:var(--accent)}
+.ld-svc{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ov-list li b{white-space:nowrap}.ld-ai{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ld-ai small{color:var(--muted);font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.04em}.ov-card h4 .linklike{border:0;padding:0;background:none;color:var(--fg);font:inherit;cursor:pointer;text-transform:none;letter-spacing:0}
 .ov-list b{font:600 .78rem var(--mono);color:var(--muted);white-space:nowrap}
 .ov-nums{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px 22px}
 .ov-nums li{display:flex;flex-direction:column;font-size:.76rem;color:var(--muted)}

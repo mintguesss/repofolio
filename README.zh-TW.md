@@ -65,6 +65,15 @@ env: { location: "Vercel env", vars: [SUPABASE_URL] }   # 只寫名稱
 cost: { monthly: 0, currency: USD }
 ```
 
+## 看看哪些專案在你電腦上跑
+
+如果你在跑專案的那台電腦上用 LocalDeck，把它的報告匯出來給 repofolio 讀。管理頁就會顯示哪些 repo 在那台當服務跑、現在有沒有在運作、近 24 小時和 7 天的上線率，以及程式用了哪些 AI。這些資料不會出現在公開網站。
+
+```yaml
+localdeck:
+  file: localdeck.json   # 用 localdeck export --out localdeck.json 產生
+```
+
 ## 更多
 
 - [完整功能說明](docs/FEATURES.zh-TW.md)：網站頁面與選項、管理頁各分頁、發文與競品分析

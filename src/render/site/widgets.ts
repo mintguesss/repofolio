@@ -278,3 +278,32 @@ export function pulseSection(d: ShowcaseData, s: SiteStrings, pulse: import("../
   cards.push(card(X.events, `<ul class="ov-nums"><li><b>+${ws}</b>${esc(X.weekStars)}</li><li><b>+${wf}</b>${esc(X.weekForks)}</li></ul>${evList}${note}`));
   return `<h3 class="sub-h">${esc(X.pulse)}</h3><div class="adm-ov">${cards.join("")}</div>`;
 }
+
+const AI_NAMES: Record<string, string> = { anthropic: "Anthropic", openai: "OpenAI", google: "Gemini", gemini: "Gemini", ollama: "Ollama", openrouter: "OpenRouter", groq: "Groq", deepseek: "DeepSeek", mistral: "Mistral", huggingface: "Hugging Face" };
+
+/** Admin only: what LocalDeck says about the machine the projects run on. */
+export function localDeckSection(d: ShowcaseData, s: SiteStrings, ld: import("../../localdeck.js").LocalDeckData | undefined): string {
+  if (!ld) return "";
+  const L = s.ld;
+  const repos = Object.values(ld.repos);
+  if (!repos.length) return `<h3 class="sub-h">${esc(L.title)}</h3><p class="adm-ok">${esc(L.empty)}</p>`;
+  const byRepo = new Map(d.projects.map((p) => [p.repo.toLowerCase(), p]));
+  const name = (full: string) => {
+    const p = byRepo.get(full);
+    return p ? `<button type="button" class="linklike" data-open="${esc(p.id)}">${esc(p.name)}</button>` : `<span class="linklike">${esc(full.split("/")[1] ?? full)}</span>`;
+  };
+  const pc = (v: number | null) => (v == null ? "–" : `${Math.round(v * 10) / 10}%`);
+  const ai = (ids: string[]) => ids.map((id) => `<span class="pill">${esc(id === "local" ? L.local : AI_NAMES[id] ?? id)}</span>`).join(" ");
+  const services = repos.flatMap((r) => r.services);
+  const up = services.filter((x) => x.up).length;
+  const withAi = repos.filter((r) => r.ai.length).length;
+  const order = [...repos].sort((a, b) => (Number(b.services.some((x) => !x.up)) - Number(a.services.some((x) => !x.up))) || b.services.length - a.services.length || a.repo.localeCompare(b.repo));
+  const head = `<div class="ov-card reveal ov-wide"><h4>${esc(ld.machine)}</h4><ul class="ov-nums"><li><b>${up}/${services.length}</b>${esc(L.up)}</li><li><b>${repos.filter((r) => r.services.length).length}</b>${esc(L.running)}</li><li><b>${withAi}</b>${esc(L.withAi)}</li></ul><p class="ov-meta">${esc(L.note)}${ld.generatedAt ? ` · ${esc(L.updated)} <span data-time="${esc(ld.generatedAt)}">${esc(ld.generatedAt.slice(0, 16).replace("T", " "))}</span>` : ""}</p></div>`;
+  const cards = order.map((r) => {
+    const list = r.services.length
+      ? `<ul class="ov-list">${r.services.map((x) => `<li><span class="ld-svc"><span class="dot" style="background:${x.up ? "#22c55e" : "#ef4444"}" title="${esc(x.up ? L.isUp : L.isDown)}"></span>${esc(x.name)}${x.gpu ? ` <span class="pill">GPU</span>` : ""}${x.autostart === false ? ` <span class="pill" title="${esc(L.noAutostart)}">${esc(L.manual)}</span>` : ""}</span><b title="${esc(L.uptimeTip)}">${pc(x.uptime24h)} · ${pc(x.uptime7d)}</b></li>`).join("")}</ul>`
+      : `<p class="ov-meta">${esc(L.notRunning)}</p>`;
+    return `<div class="ov-card reveal"><h4>${name(r.repo)}</h4>${list}${r.ai.length ? `<p class="ld-ai"><small>${esc(L.ai)}</small> ${ai(r.ai)}</p>` : ""}</div>`;
+  });
+  return `<h3 class="sub-h">${esc(L.title)}</h3><div class="adm-ov">${head}${cards.join("")}</div>`;
+}

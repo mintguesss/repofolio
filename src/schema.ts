@@ -298,6 +298,12 @@ export const ConfigSchema = z.object({
     path: z.string().default("admin.html"),
   }).default({ enabled: true, mode: "auto", page: "admin.html", link: false, path: "admin.html" }),
   /**
+   * LocalDeck: a localdeck.json written by LocalDeck (`localdeck export --out localdeck.json`).
+   * The admin page then shows which repos run on your machine, whether they're up, their uptime
+   * and which AI providers their code uses. Never on the public site. Relative to where repofolio runs.
+   */
+  localdeck: z.object({ file: z.string().optional() }).default({}),
+  /**
    * Promotion: turn what happens across your repos (new project, release, star milestone, site going live,
    * weekly digest) into per-platform post drafts. You review, edit and approve them in the admin page;
    * approved posts go out from the Action with your own platform tokens. Needs a GitHub Action run.

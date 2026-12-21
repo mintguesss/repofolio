@@ -67,12 +67,14 @@ cost: { monthly: 0, currency: USD }
 
 ## 看看哪些專案在你電腦上跑
 
-如果你在跑專案的那台電腦上用 LocalDeck，把它的報告匯出來給 repofolio 讀。管理頁就會顯示哪些 repo 在那台當服務跑、現在有沒有在運作、近 24 小時和 7 天的上線率，以及程式用了哪些 AI。這些資料不會出現在公開網站。
+如果你在跑專案的那台電腦上用 [LocalDeck](https://github.com/mintguesss/localdeck)，把它的報告匯出來給 repofolio 讀。管理頁就會顯示哪些 repo 在那台當服務跑、現在有沒有在運作、近 24 小時和 7 天的上線率，以及程式用了哪些 AI。這些資料不會出現在公開網站。
 
 ```yaml
 localdeck:
   file: localdeck.json   # 用 localdeck export --out localdeck.json 產生
 ```
+
+hub repo 是公開的話不要 commit 這個檔，改把 JSON 放進名為 `REPOFOLIO_LOCALDECK` 的 Actions secret，並在該步驟的 `env` 傳進去。LocalDeck 的 `scripts/sync-repofolio-secret.ps1` 會定時更新這個 secret。
 
 ## 更多
 

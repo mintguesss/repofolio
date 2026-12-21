@@ -301,6 +301,7 @@ export const ConfigSchema = z.object({
    * LocalDeck: a localdeck.json written by LocalDeck (`localdeck export --out localdeck.json`).
    * The admin page then shows which repos run on your machine, whether they're up, their uptime
    * and which AI providers their code uses. Never on the public site. Relative to where repofolio runs.
+   * Public hub repo: leave this out and put the JSON in the REPOFOLIO_LOCALDECK secret instead.
    */
   localdeck: z.object({ file: z.string().optional() }).default({}),
   /**

@@ -86,6 +86,22 @@ export function readLocalDeck(file: string | undefined, log?: (m: string) => voi
   }
 }
 
+/**
+ * The same JSON from an environment variable (REPOFOLIO_LOCALDECK), for hubs that are public repos:
+ * keep it in an Actions secret instead of committing the file.
+ */
+export function readLocalDeckEnv(text: string | undefined, log?: (m: string) => void): LocalDeckData | undefined {
+  if (!text?.trim()) return undefined;
+  try {
+    const data = parseLocalDeck(JSON.parse(text.replace(/^\uFEFF/, "")));
+    if (!data) log?.("localdeck: REPOFOLIO_LOCALDECK is not a localdeck.json; skipping");
+    return data;
+  } catch {
+    log?.("localdeck: REPOFOLIO_LOCALDECK is not valid JSON; skipping");
+    return undefined;
+  }
+}
+
 /** Only the repos that are in the inventory, so the admin page never lists strangers. */
 export function matchLocalDeck(data: LocalDeckData | undefined, fullNames: string[]): LocalDeckData | undefined {
   if (!data) return undefined;

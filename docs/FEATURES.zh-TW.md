@@ -100,7 +100,7 @@ publish:
 - GPU 與手動啟動標籤
 - 程式裡找到的 AI
 
-只顯示盤點裡有的 repo；檔案不存在或格式不對就略過，只記一行 log。這個檔案不含路徑、埠號或主機名稱，裡面的資料也不會進到公開網站、`projects.json`、`inventory.json` 或 `CATALOG.md`。用 Action 跑的話，把檔案 commit 到 hub repo 再填路徑。
+只顯示盤點裡有的 repo；檔案不存在或格式不對就略過，只記一行 log。這個檔案不含路徑、埠號或主機名稱，裡面的資料也不會進到公開網站、`projects.json`、`inventory.json` 或 `CATALOG.md`。用 Action 跑的話，把檔案 commit 到 hub repo 再填路徑；hub 是公開 repo 的話，不填 `localdeck.file`，改用 `REPOFOLIO_LOCALDECK` secret 傳 JSON（LocalDeck 的 `scripts/sync-repofolio-secret.ps1` 會定時更新）。
 
 ### 自動發文和競品分析
 

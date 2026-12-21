@@ -118,7 +118,7 @@ Logs of a public repo are public, so the Action masks private repo names and nev
 
 ### Machine status from LocalDeck
 
-Set `localdeck.file` to a `localdeck.json` written by LocalDeck (`localdeck export --out localdeck.json`, or `GET /api/export/localdeck.json`). The admin page gets an "On your machine" section: services up, each repo's services with a up/down dot, 24-hour · 7-day uptime, GPU and manual-start tags, and the AI providers found in its code. Only repos in your inventory are shown; a missing or malformed file is skipped with a log line. The file holds no paths, ports or host names, and nothing from it goes into the public site, `projects.json`, `inventory.json` or `CATALOG.md`. In the Action, commit the file to the hub repo and give its path.
+Set `localdeck.file` to a `localdeck.json` written by LocalDeck (`localdeck export --out localdeck.json`, or `GET /api/export/localdeck.json`). The admin page gets an "On your machine" section: services up, each repo's services with a up/down dot, 24-hour · 7-day uptime, GPU and manual-start tags, and the AI providers found in its code. Only repos in your inventory are shown; a missing or malformed file is skipped with a log line. The file holds no paths, ports or host names, and nothing from it goes into the public site, `projects.json`, `inventory.json` or `CATALOG.md`. In the Action, commit the file to the hub repo and give its path; if the hub is public, leave `localdeck.file` out and pass the JSON through the `REPOFOLIO_LOCALDECK` secret instead (LocalDeck's `scripts/sync-repofolio-secret.ps1` refreshes it on a schedule).
 
 ### Promotion and competitor analysis
 

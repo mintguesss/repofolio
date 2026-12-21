@@ -67,12 +67,14 @@ cost: { monthly: 0, currency: USD }
 
 ## See what runs on your machine
 
-If you use LocalDeck on the computer your projects run on, export its report and point repofolio at it. The admin page then shows which repos run there as services, whether they're up, their 24-hour and 7-day uptime, and which AI providers their code uses. It never reaches the public site.
+If you use [LocalDeck](https://github.com/mintguesss/localdeck) on the computer your projects run on, export its report and point repofolio at it. The admin page then shows which repos run there as services, whether they're up, their 24-hour and 7-day uptime, and which AI providers their code uses. It never reaches the public site.
 
 ```yaml
 localdeck:
   file: localdeck.json   # from: localdeck export --out localdeck.json
 ```
+
+If your hub repo is public, don't commit the file: put its JSON in an Actions secret named `REPOFOLIO_LOCALDECK` and pass it to the step's `env`. LocalDeck's `scripts/sync-repofolio-secret.ps1` keeps that secret up to date.
 
 ## More
 

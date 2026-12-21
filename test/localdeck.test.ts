@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { matchLocalDeck, parseLocalDeck, readLocalDeck } from "../src/localdeck.js";
+import { matchLocalDeck, parseLocalDeck, readLocalDeck, readLocalDeckEnv } from "../src/localdeck.js";
 import { renderSite } from "../src/render/site.js";
 import { writeOutputs } from "../src/run.js";
 import { ConfigSchema, parseProjectMeta } from "../src/schema.js";
@@ -101,6 +101,28 @@ describe("localdeck.json", () => {
     for (const f of ["site/index.html", "site/projects.json", "inventory.json", "CATALOG.md", "profile.md"]) {
       expect(readFileSync(join(dir, "out", f), "utf8")).not.toContain("home-pc");
     }
+  });
+
+  it("reads REPOFOLIO_LOCALDECK when there is no file", () => {
+    const logs: string[] = [];
+    expect(readLocalDeckEnv(JSON.stringify(SAMPLE))?.machine).toBe("home-pc");
+    expect(readLocalDeckEnv("")).toBeUndefined();
+    expect(readLocalDeckEnv(undefined)).toBeUndefined();
+    expect(readLocalDeckEnv("{oops", (m) => logs.push(m))).toBeUndefined();
+    expect(logs).toHaveLength(1);
+    const dir = mkdtempSync(join(tmpdir(), "rf-ld-env-"));
+    const c = ConfigSchema.parse({ owners: ["me"], language: "en", admin: { mode: "repo" } });
+    const pw = process.env.REPOFOLIO_ADMIN_PASSWORD;
+    delete process.env.REPOFOLIO_ADMIN_PASSWORD;
+    process.env.REPOFOLIO_LOCALDECK = JSON.stringify(SAMPLE);
+    try {
+      writeOutputs(inv([rec("notes-api")]), c, dir);
+    } finally {
+      delete process.env.REPOFOLIO_LOCALDECK;
+      if (pw !== undefined) process.env.REPOFOLIO_ADMIN_PASSWORD = pw;
+    }
+    expect(readFileSync(join(dir, "admin.html"), "utf8")).toContain("Notes API");
+    expect(readFileSync(join(dir, "site", "index.html"), "utf8")).not.toContain("home-pc");
   });
 
   it("is off by default", () => {

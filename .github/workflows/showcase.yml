@@ -40,7 +40,7 @@ jobs:
       # This repo is public, so its logs are too: repofolio masks private repo names, the public
       # pages never include private repos, and the admin page + state branch are encrypted with the password.
       - id: repofolio
-        uses: mintguesss/repofolio@v0.16.35
+        uses: mintguesss/repofolio@v0.16.36
         with:
           token: ${{ secrets.REPOFOLIO_TOKEN || github.token }}
           config: .github/repofolio.config.yml
@@ -48,6 +48,8 @@ jobs:
         env:
           REPOFOLIO_ADMIN_PASSWORD: ${{ secrets.REPOFOLIO_ADMIN_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # What runs on the author's machine (LocalDeck), admin page only; refreshed every 3 hours from that machine.
+          REPOFOLIO_LOCALDECK: ${{ secrets.REPOFOLIO_LOCALDECK }}
           # Platforms: set the ones you use; the rest stay copy / share-link only.
           LINKEDIN_TOKEN: ${{ secrets.LINKEDIN_TOKEN }}
           LINKEDIN_WEBHOOK: ${{ secrets.LINKEDIN_WEBHOOK }}

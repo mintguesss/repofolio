@@ -70,8 +70,25 @@ projects:
     ignore: [no-license]
   personal_web:
     ignore: [no-license]
+    status: maintenance
   Checkproject:
     showcase: false
+  # Where each project stands. Keep at most three active; to start a new one, move another down.
+  # This file is public, so private repos are left out.
+  localdeck: {status: active}
+  cabine: {status: active}
+  nobook: {status: maintenance}
+  asa: {status: maintenance}
+  NightMarket: {status: maintenance}
+  repofolio: {status: maintenance}
+  ClaudeQuota: {status: maintenance}
+  Folio-manager: {status: maintenance}
+  Clean-Contributors: {status: maintenance}
+  aidit: {status: done}
+  esun-aicup-2026: {status: done}
+  minglu_kneopi: {status: done}
+  kl730-rtl8xxxu: {status: done}
+  personal-assistant: {status: done}
 # Organisation / team repos you have commits in (research, course and team projects).
 contributions:
   enabled: true

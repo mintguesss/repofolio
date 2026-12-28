@@ -18,11 +18,11 @@ site:
     layout: grid # grid | list
   featured:
     [
-      Clean-Contributors,
-      ClaudeQuota,
-      fraud-radar,
-      minglu_kneopi,
       aidit,
+      minglu_kneopi,
+      fraud-radar,
+      localdeck,
+      cabine,
       NightMarket
     ]
 # Card cover per project (screenshots from the personal site). Others use the README / repo screenshots.
@@ -89,6 +89,12 @@ projects:
   minglu_kneopi: {status: done}
   kl730-rtl8xxxu: {status: done}
   personal-assistant: {status: done}
+  # Team and course repos.
+  foodflow: {status: done}
+  hcsi-lab: {status: maintenance}
+  puppy_feed: {status: maintenance}
+  yena-fansite: {status: maintenance}
+  CS_Project: {showcase: false} # README is still the Vite template and its Pages site is gone
 # Organisation / team repos you have commits in (research, course and team projects).
 contributions:
   enabled: true
